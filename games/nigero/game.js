@@ -780,8 +780,8 @@ function bindInput() {
   addEventListener('mousemove', e => {
     // マウスをロックできない環境では、左ドラッグで向きを変える
     if (!running || state !== 'playing' || (document.pointerLockElement !== canvas && !(e.buttons & 1))) return;
-    player.yaw -= e.movementX * 0.0022;
-    player.pitch = Math.max(-1.3, Math.min(1.3, player.pitch - e.movementY * 0.0022));
+    player.yaw -= e.movementX * 0.0022 * sensMul();
+    player.pitch = Math.max(-1.3, Math.min(1.3, player.pitch - e.movementY * 0.0022 * sensMul()));
   });
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement !== canvas && running && state === 'playing') showPanel('pause');
@@ -808,8 +808,8 @@ function bindInput() {
   canvas.addEventListener('pointermove', e => {
     if (e.pointerId !== look.id) return;
     if (state === 'playing') {
-      player.yaw -= (e.clientX - look.lx) * 0.006;
-      player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - (e.clientY - look.ly) * 0.006));
+      player.yaw -= (e.clientX - look.lx) * 0.006 * sensMul();
+      player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - (e.clientY - look.ly) * 0.006 * sensMul()));
     }
     look.lx = e.clientX; look.ly = e.clientY;
   });
@@ -849,6 +849,22 @@ function showPanel(name) {
   if (name === 'pause') ac?.suspend?.();
   for (const k in keys) keys[k] = false;
   setTouchDash(false);
+}
+// ===== 視点の感度（1〜10、12/8 追加） =====
+// 前の感度は 3.5 くらいにあたる（本人の感覚）。倍率 = 段階 ÷ 3.5（10 で約2.9倍）。最初は 5
+const SENS_BASE = 3.5;
+let sens = Math.min(10, Math.max(1, Math.round(+store.get('nigero.sens', 5) || 5)));
+const sensMul = () => sens / SENS_BASE;
+function setSens(v) {
+  sens = Math.min(10, Math.max(1, Math.round(v)));
+  store.set('nigero.sens', sens);
+  document.querySelectorAll('.sensIn').forEach(el => { el.value = sens; });
+  document.querySelectorAll('.sensVal').forEach(el => { el.textContent = sens; });
+}
+function bindSens() {
+  document.querySelectorAll('.sensIn').forEach(el => el.addEventListener('input', () => setSens(+el.value)));
+  document.querySelectorAll('.sensBtn').forEach(el => el.addEventListener('click', () => setSens(sens + +el.dataset.d)));
+  setSens(sens);
 }
 function play() {
   state = 'playing';
@@ -1288,6 +1304,7 @@ window.Nigero = {
       }
       // 一時停止 →「操作方法・ギアの説明」で開く画面に、タイトルと同じ説明を入れる
       $('helpGuide').appendChild($('guide').cloneNode(true)).removeAttribute('id');
+      bindSens();
       $('nameIn').value = store.get('nigero.name', '');
       newGame();
       camera.position.set(player.x, EYE, player.z);

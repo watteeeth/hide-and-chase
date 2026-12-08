@@ -132,6 +132,13 @@ body.touch .gtab.ctrl td:nth-child(3),body:not(.touch) .gtab.ctrl td:nth-child(2
 .langBox select{font:inherit;font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #555;background:#111;color:#e9e8e3;cursor:pointer}
 #home{position:relative}
 .gtab i{min-width:24px;width:auto !important;padding:0 4px;border-radius:12px !important}
+.sensBox{width:100%;max-width:340px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 14px;color:#e9e8e3;font-size:14px}
+.sensBox label{display:block;margin-bottom:4px}
+.sensBox b{font-size:20px;margin-left:6px}
+.sensBox small{color:#8d8f91;margin-left:2px}
+.sensRow{display:flex;align-items:center;gap:10px}
+.sensRow input{flex:1;accent-color:#d23b3b;height:28px}
+.sensBtn{width:40px;height:40px;border-radius:50%;border:1px solid #666;background:#1a1b1d;color:#fff;font-size:22px;line-height:1;cursor:pointer}
 .iosTip{font-size:13px;color:#e9e8e3;background:rgba(127,196,255,.12);border:1px solid rgba(127,196,255,.35);border-radius:10px;padding:8px 12px;margin:0}
 /* スマホのプレイ画面：重なりを直す（12/8） */
 body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;right:calc(224px + env(safe-area-inset-right));max-width:40vw;text-align:right;font-size:12px;line-height:1.5}
@@ -245,6 +252,7 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
       <div class="namebox"><label for="nameIn" data-i18n="nameLabel">なまえ</label><input id="nameIn" maxlength="12" placeholder="ランキングに出る名前" data-i18n-ph="namePh" autocomplete="nickname"></div>
       <p class="mytag"><span data-i18n="myTag">あなたの番号</span> <b id="myTag">#----</b><br><small data-i18n="myTagNote">名前のうしろに付いて、同じ名前の人と区別されます</small></p>
       <button class="btn red" id="startBtn" data-i18n="start">スタート</button>
+      <div class="sensBox"><label><span data-i18n="sensLabel">視点の感度</span> <b class="sensVal">5</b><small>/10</small></label><div class="sensRow"><button class="sensBtn" data-d="-1" aria-label="-">−</button><input type="range" class="sensIn" min="1" max="10" step="1" value="5"><button class="sensBtn" data-d="1" aria-label="+">＋</button></div></div>
       <p class="iosTip" id="iosTip" hidden data-i18n="iosTip"></p>
       <div class="guide" id="guide">
         <h4 data-i18n="ctrlH">操作</h4>
@@ -278,6 +286,7 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
       <h1 data-i18n="pauseH">一時停止</h1>
       <p data-i18n="pauseP">おじさんも、そこで待っている。</p>
       <button class="btn" id="resumeBtn" data-i18n="resume">つづける</button>
+      <div class="sensBox"><label><span data-i18n="sensLabel">視点の感度</span> <b class="sensVal">5</b><small>/10</small></label><div class="sensRow"><button class="sensBtn" data-d="-1" aria-label="-">−</button><input type="range" class="sensIn" min="1" max="10" step="1" value="5"><button class="sensBtn" data-d="1" aria-label="+">＋</button></div></div>
       <button class="btn ghost" id="helpBtn" data-i18n="helpBtn">操作方法・ギアの説明</button>
       <button class="btn ghost" id="quitBtn" data-i18n="quit">やめる</button>
       <!-- 広告枠：一時停止画面 -->
