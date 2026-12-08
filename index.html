@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>web game</title>
+<meta name="claude:search" content="ブラウザで遊べる自作ゲームを並べたゲームサイト。一覧からゲームを選んで遊べる。1本目は古いビルの暗い廊下で、追いかけてくるおじさんから逃げる一人称3Dホラー迷路ゲーム「Hide and Chase」。日本語・英語・韓国語・中国語に対応。生存時間のランキングと広告枠つき。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
+<style>
+/*
+VOICE: 古いビルの非常灯の下で見るゲーム置き場。静かで、少し不気味
+IDEA: 夜の廃ビルの掲示板。ゲームは貼り紙、広告は区切られた掲示スペース
+PICTURE: ゲームのカード（暗い廊下の絵）と、ゲーム本体の一人称画面
+COLOUR and TYPE: ほぼ黒の地、蛍光灯の白、非常口の緑、警告の赤。見出しは Dela Gothic One
+LAYOUT: 見出し→カード一覧→広告→ランキング。スマホでは1列
+*/
+:root{--bg:#0d0e10;--card:#17191c;--line:#2a2d31;--text:#e9e8e3;--sub:#9b9d9f;--red:#d23b3b;--green:#3fbf7f;--light:#e9f1ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.7}
+a{color:inherit}
+.hidden,[hidden]{display:none!important}
+
+/* ===== 一覧 ===== */
+#home{min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+#home header{padding:56px max(16px,env(safe-area-inset-left)) 24px;text-align:center}
+#home h1{margin:0;font:400 clamp(36px,7vw,52px)/1.05 "Dela Gothic One",sans-serif;letter-spacing:.04em}
+#home h1 span{color:var(--red)}
+#home header p{margin:10px 0 0;color:var(--sub)}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px}
+a.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;transition:transform .15s,box-shadow .15s}
+a.card:hover{transform:translateY(-4px);box-shadow:0 12px 30px rgba(0,0,0,.6)}
+.thumb{height:170px;position:relative;overflow:hidden;background:#050506}
+.thumb svg{position:absolute;inset:0;width:100%;height:100%}
+.cbody{padding:14px 16px 18px}
+.cbody h2{margin:0 0 4px;font:400 22px/1.3 "Dela Gothic One",sans-serif}
+.cbody p{margin:0;color:var(--sub);font-size:14px}
+.tag{display:inline-block;margin:10px 6px 0 0;font-size:12px;padding:2px 8px;border-radius:99px;background:rgba(210,59,59,.15);color:#f08a8a}
+h3.sec{margin:40px 0 12px;font-size:18px}
+footer{text-align:center;color:var(--sub);font-size:12px;padding:40px 16px}
+
+/* 広告枠（あとで広告サービスのタグに差し替える場所） */
+.ad{position:relative;border:1px dashed #4a4d52;border-radius:12px;background:repeating-linear-gradient(45deg,#141518 0 12px,#18191d 12px 24px);color:#8d8f93;text-align:center;padding:26px 14px 18px;font-size:13px}
+.ad::before{content:"広告";position:absolute;top:6px;left:8px;font-size:11px;line-height:1.6;background:#2c2e33;color:#c3c4c6;padding:0 6px;border-radius:4px}
+.ad b{display:block;color:#c9cacc;font-size:15px}
+.ad-banner{margin-top:28px;min-height:110px}
+
+/* ランキング */
+.rankBox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:left}
+.rankBox h4{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.rankBox h4 small{color:var(--sub);font-weight:400;font-size:12px}
+.rankList{list-style:none;margin:0;padding:0;font-size:14px}
+.rankList li{display:grid;grid-template-columns:2em 1fr auto;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.rankList li:first-child{border-top:0}
+.rankList li.me{color:#ffd6d6;font-weight:bold}
+.rankList li.empty{display:block;color:var(--sub)}
+.rankList .n{color:var(--sub);text-align:right}
+.rankList .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rankList .tg{margin-left:4px;color:var(--sub);font-weight:400;font-size:12px;font-variant-numeric:tabular-nums}
+.mytag{font-size:14px}
+.mytag b{font-variant-numeric:tabular-nums;letter-spacing:.05em;color:var(--text)}
+.mytag small{color:var(--sub);font-size:12px}
+.rankList .t{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ===== ゲーム画面 ===== */
+body.ingame{overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;background:#000;overflow:hidden}
+#view{display:block;width:100%;height:100%}
+#map{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:200px;height:200px;border:2px solid rgba(233,241,255,.55);border-radius:8px;background:rgba(0,0,0,.6)}
+#hud{position:absolute;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));font-size:15px;text-shadow:0 1px 4px #000;pointer-events:none}
+#hud b{font-size:22px;font-variant-numeric:tabular-nums}
+#stamina{width:160px;height:8px;background:rgba(255,255,255,.18);border-radius:4px;margin-top:6px;overflow:hidden}
+#area{margin-top:6px;font-size:13px;color:#cfcfcf;letter-spacing:.04em}
+#stamina i{display:block;height:100%;width:100%;background:var(--green)}
+#warn{position:absolute;left:0;right:0;top:18%;text-align:center;font:400 28px "Dela Gothic One",sans-serif;color:#ff5a5a;opacity:0;transition:opacity .2s;text-shadow:0 2px 10px #000;pointer-events:none}
+#notice{position:absolute;left:0;right:0;top:30%;text-align:center;font:400 24px "Dela Gothic One",sans-serif;color:#e9e8e3;opacity:0;transition:opacity .4s;text-shadow:0 2px 10px #000;pointer-events:none}
+#prompt{position:absolute;left:0;right:0;bottom:calc(30% + env(safe-area-inset-bottom));text-align:center;font-size:16px;color:#e9e8e3;opacity:0;transition:opacity .2s;text-shadow:0 1px 6px #000;pointer-events:none;padding:0 16px}
+#hideBtn{position:absolute;right:calc(28px + env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;background:rgba(127,196,255,.4);border:2px solid rgba(255,255,255,.55);color:#fff;font:inherit;font-weight:bold;font-size:16px;text-shadow:0 1px 3px #000}
+#vignette{position:absolute;inset:0;pointer-events:none}
+#smoke{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(170,170,185,.25) 0%,rgba(150,150,165,.75) 55%,rgba(120,120,135,.95) 100%)}
+#zapfx{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,#fff 0%,rgba(253,224,71,.85) 60%,rgba(253,224,71,.4) 100%)}
+#toast{position:absolute;left:0;right:0;top:40%;text-align:center;font:400 22px "Dela Gothic One",sans-serif;color:#fde047;opacity:0;transition:opacity .3s;text-shadow:0 2px 10px #000;pointer-events:none}
+#inv{position:absolute;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:#e9e8e3;text-shadow:0 1px 4px #000;pointer-events:none;letter-spacing:.03em}
+body.touch #inv{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
+.gear{position:absolute;right:calc(136px + env(safe-area-inset-right));width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.5);color:#fff;font:inherit;font-weight:bold;font-size:13px;line-height:1.2;white-space:pre-line;text-shadow:0 1px 3px #000}
+#smokeBtn{bottom:calc(120px + env(safe-area-inset-bottom));background:rgba(196,196,212,.35)}
+#trapBtn{bottom:calc(40px + env(safe-area-inset-bottom));background:rgba(246,165,74,.35)}
+.gear.empty{opacity:.35}
+#cross{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#fff;border-radius:50%;opacity:.5;pointer-events:none}
+#touch{display:none}
+body.touch #touch{display:block}
+body.touch #cross{display:none}
+#joy{position:absolute;left:calc(24px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3)}
+#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+#dashBtn{position:absolute;right:calc(28px + env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;background:rgba(63,191,127,.35);border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:bold;font-size:17px;display:flex;align-items:center;justify-content:center;text-shadow:0 1px 3px #000}
+#dashBtn.on{background:rgba(63,191,127,.85);transform:scale(.95)}
+#pauseBtn{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(76px + env(safe-area-inset-top));width:44px;height:44px;border-radius:10px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:18px}
+#lookHint{position:absolute;right:24px;bottom:calc(250px + env(safe-area-inset-bottom));font-size:12px;color:rgba(255,255,255,.55);pointer-events:none;text-align:right}
+
+/* ゲームの上にかぶせる画面 */
+#overlay{position:absolute;inset:0;overflow-y:auto;background:rgba(5,5,7,.86);padding:calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.panel{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.panel h1{margin:0;font:400 clamp(40px,10vw,56px)/1.1 "Dela Gothic One",sans-serif;color:var(--red);letter-spacing:.06em;text-shadow:0 0 24px rgba(210,59,59,.35)}
+.panel p{margin:0;color:#c9cacc}
+.panel h1.logo{display:flex;flex-direction:column;align-items:center;line-height:1}
+.panel h1.logo small{font-size:.45em;letter-spacing:.2em;color:#c9cacc;text-shadow:none;margin-bottom:4px}
+.panel .keys{font-size:13px;color:#9b9d9f}
+.panel .rankBox,.panel .ad{width:100%}
+.panel .story{margin:0;padding:0 0 0 1.2em;text-align:left;color:#c9cacc;font-size:14px;line-height:1.7}
+.guide{width:100%;text-align:left;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px 14px}
+.guide h4{margin:8px 0 6px;font-size:14px;color:#e9e8e3}
+.guide h4 small{font-weight:normal;color:#8d8f91;margin-left:6px}
+.gtab{width:100%;border-collapse:collapse;font-size:13px;color:#c9cacc}
+.gtab td,.gtab th{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:middle}
+.gtab th{font-weight:normal;color:#8d8f91;text-align:left;font-size:12px}
+.gtab.ctrl td:first-child{color:#e9e8e3;white-space:nowrap;width:30%}
+.gtab.geartab td:first-child{width:32px}
+.gtab.geartab td:nth-child(2){color:#e9e8e3;white-space:nowrap;width:22%}
+.gtab i{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-style:normal;font-weight:bold;font-size:12px;color:#111;border:2px solid #fff}
+.gtab kbd{display:inline-block;min-width:1.4em;padding:0 4px;margin-right:2px;border:1px solid rgba(255,255,255,.35);border-radius:4px;font:inherit;font-size:12px;text-align:center;background:rgba(255,255,255,.06)}
+body.touch .gtab.ctrl td:nth-child(3),body:not(.touch) .gtab.ctrl td:nth-child(2){color:#fff}
+.langBox{position:absolute;top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));display:flex;align-items:center;gap:6px;z-index:5;font-size:14px}
+.langBox select{font:inherit;font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #555;background:#111;color:#e9e8e3;cursor:pointer}
+#home{position:relative}
+.gtab i{min-width:24px;width:auto !important;padding:0 4px;border-radius:12px !important}
+.guide .legend{margin:8px 0 2px;font-size:12px;color:#9b9d9f}
+.btn{font:inherit;font-size:18px;min-height:48px;padding:8px 32px;border:0;border-radius:99px;background:var(--light);color:#111;font-weight:bold;cursor:pointer}
+.btn.red{background:var(--red);color:#fff}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid #555}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.namebox{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.namebox input{font:inherit;font-size:16px;width:12em;padding:8px 12px;border-radius:8px;border:1px solid #555;background:#111;color:var(--text)}
+.backlink{font-size:14px;color:var(--sub)}
+#adScreen{min-height:220px;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#adCount{font-size:13px;color:var(--sub)}
+@media (max-width:760px),(max-height:500px){#map{width:130px;height:130px}}
+</style>
+</head>
+<body>
+
+<!-- ===================== ゲーム一覧 ===================== -->
+<div id="home">
+  <header>
+    <h1>web <span>game</span></h1>
+    <p data-i18n="siteSub">ブラウザで遊べる自作ゲーム置き場</p>
+    <label class="langBox"><span aria-hidden="true">🌐</span><select class="langSel" aria-label="Language"></select></label>
+  </header>
+  <div class="wrap">
+    <div class="grid">
+      <a class="card" href="#nigero">
+        <div class="thumb" aria-hidden="true">
+          <!-- 暗い廊下の絵 -->
+          <svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <radialGradient id="lg" cx="50%" cy="20%" r="60%"><stop offset="0" stop-color="#e9f1ff" stop-opacity=".35"/><stop offset="1" stop-color="#e9f1ff" stop-opacity="0"/></radialGradient>
+              <linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1c1e"/><stop offset="1" stop-color="#4a4740"/></linearGradient>
+            </defs>
+            <rect width="320" height="170" fill="#050506"/>
+            <polygon points="0,0 130,62 130,108 0,170" fill="#3b4540"/>
+            <polygon points="320,0 190,62 190,108 320,170" fill="#333c37"/>
+            <polygon points="0,170 130,108 190,108 320,170" fill="url(#fl)"/>
+            <polygon points="0,0 130,62 190,62 320,0" fill="#1c1d1f"/>
+            <rect x="130" y="62" width="60" height="46" fill="#08090a"/>
+            <rect x="148" y="40" width="24" height="5" fill="#e9f1ff"/>
+            <rect x="140" y="12" width="40" height="8" fill="#e9f1ff" opacity=".8"/>
+            <rect width="320" height="170" fill="url(#lg)"/>
+            <rect x="214" y="70" width="20" height="58" fill="#4f5558" transform="skewY(-14) translate(0,58)"/>
+            <rect x="153" y="66" width="7" height="5" fill="#3fbf7f"/>
+            <!-- 奥に立つ人影 -->
+            <g transform="translate(160 100)" fill="#000">
+              <ellipse cx="0" cy="-26" rx="4" ry="5"/>
+              <path d="M-7,-20 Q0,-23 7,-20 L8,-4 L4,-4 L4,8 L1,8 L0,-2 L-1,8 L-4,8 L-4,-4 L-8,-4 Z"/>
+            </g>
+          </svg>
+        </div>
+        <div class="cbody">
+          <h2>Hide and Chase</h2>
+          <p data-i18n="cardDesc">古いビルの暗い廊下。後ろから、おじさんが追いかけてくる。どこまで逃げきれるか。</p>
+          <span class="tag" data-i18n="tag3d">一人称3D</span><span class="tag" data-i18n="tagHorror">ホラー</span><span class="tag" data-i18n="tagMobile">スマホ対応</span>
+        </div>
+      </a>
+    </div>
+
+    <!-- 広告枠：一覧の下 -->
+    <div class="ad ad-banner" id="adHome" data-i18n="adSlot"><b>広告スペース</b>ここに広告が入ります（今は見本の枠です）</div>
+
+    <h3 class="sec" data-i18n="rankSec">「Hide and Chase」生存時間ランキング</h3>
+    <div class="rankBox"><h4><span data-i18n="top10">トップ10</span> <small class="rankNote"></small></h4><ol class="rankList"></ol></div>
+    <!-- 広告枠：一覧ページのいちばん下 -->
+    <div class="ad ad-banner" id="adHome2" data-i18n="adSlot"><b>広告スペース</b>ここに広告が入ります（今は見本の枠です）</div>
+  </div>
+  <footer>© web game</footer>
+</div>
+
+<!-- ===================== Hide and Chase（旧名：にげろ！。フォルダ名・#nigero・保存データの名前はそのまま） ===================== -->
+<div id="game" hidden>
+  <canvas id="view"></canvas>
+  <canvas id="map" width="400" height="400"></canvas>
+  <div id="hud"><span data-i18n="hudAlive">生存</span> <b id="time">0.0</b> <span data-i18n="sec">秒</span>　<span data-i18n="hudOji">おじさん</span> <b id="ojiCount">1</b> <span data-i18n="hudPpl">人</span><div id="stamina"><i></i></div><div id="area"></div></div>
+  <div id="warn"></div>
+  <div id="notice" data-i18n="notice">おじさんが増えた…</div>
+  <div id="prompt"></div>
+  <div id="smoke"></div>
+  <div id="vignette"></div>
+  <div id="zapfx"></div>
+  <div id="toast"></div>
+  <div id="inv"></div>
+  <div id="cross"></div>
+  <div id="touch">
+    <div id="joy"><div id="knob"></div></div>
+    <div id="dashBtn" data-i18n="dash">ダッシュ</div>
+    <button id="hideBtn" hidden>隠れる</button>
+    <button id="smokeBtn" class="gear">煙幕</button>
+    <button id="trapBtn" class="gear">罠</button>
+    <button id="pauseBtn" aria-label="一時停止" data-i18n-aria="pause">⏸</button>
+    <div id="lookHint" data-i18n="lookHint">画面をなぞって<br>向きを変える</div>
+  </div>
+
+  <div id="overlay">
+    <!-- タイトル -->
+    <div class="panel" id="pTitle">
+      <label class="langBox titleLang"><span aria-hidden="true">🌐</span><select class="langSel" aria-label="Language"></select></label>
+      <h1 class="logo"><small>Hide and</small>Chase</h1>
+      <ul class="story">
+        <li data-i18n="story1">古いビルの廊下で、おじさんから<b>できるだけ長く逃げる</b></li>
+        <li data-i18n="story2">おじさんは<b>1分ごとに1人</b>増える</li>
+        <li data-i18n="story3">ドアの中に<b>隠れられる</b>。でも、隠れるところを見られたら…</li>
+        <li data-i18n="story4">各棟の<b>エレベーターのまわり</b>はぐるぐる回って逃げられる</li>
+      </ul>
+      <div class="namebox"><label for="nameIn" data-i18n="nameLabel">なまえ</label><input id="nameIn" maxlength="12" placeholder="ランキングに出る名前" data-i18n-ph="namePh" autocomplete="nickname"></div>
+      <p class="mytag"><span data-i18n="myTag">あなたの番号</span> <b id="myTag">#----</b><br><small data-i18n="myTagNote">名前のうしろに付いて、同じ名前の人と区別されます</small></p>
+      <button class="btn red" id="startBtn" data-i18n="start">スタート</button>
+      <div class="guide" id="guide">
+        <h4 data-i18n="ctrlH">操作</h4>
+        <table class="gtab ctrl">
+          <tr><th></th><th data-i18n="thPC">パソコン</th><th data-i18n="thSP">スマホ</th></tr>
+          <tr><td data-i18n="cMove"></td><td data-i18n="cMovePC"></td><td data-i18n="cMoveSP"></td></tr>
+          <tr><td data-i18n="cLook"></td><td data-i18n="cLookPC"></td><td data-i18n="cLookSP"></td></tr>
+          <tr><td data-i18n="cDash"></td><td data-i18n="cDashPC"></td><td data-i18n="cDashSP"></td></tr>
+          <tr><td data-i18n="cHide"></td><td data-i18n="cHidePC"></td><td data-i18n="cHideSP"></td></tr>
+          <tr><td data-i18n="cSmoke"></td><td><kbd>Q</kbd> / <kbd>1</kbd></td><td data-i18n="cSmokeSP"></td></tr>
+          <tr><td data-i18n="cTrap"></td><td><kbd>F</kbd> / <kbd>2</kbd></td><td data-i18n="cTrapSP"></td></tr>
+          <tr><td data-i18n="pause"></td><td><kbd>Esc</kbd></td><td>⏸</td></tr>
+        </table>
+        <h4><span data-i18n="gearH">強化ギア</span> <small data-i18n="gearSub">光る玉に近づくと拾う</small></h4>
+        <table class="gtab geartab">
+          <tr><td><i style="background:#4fd1c5" data-i18n="lbl_speed">速</i></td><td data-i18n="gSpeedN">速さ</td><td data-i18n="gSpeedD">速さ +5%（4つまで重なる）</td></tr>
+          <tr><td><i style="background:#c4c4d4" data-i18n="lbl_smoke">煙</i></td><td data-i18n="gSmokeN">煙幕</td><td data-i18n="gSmokeD">8秒間、見つからない・足音も消える</td></tr>
+          <tr><td><i style="background:#f6a54a" data-i18n="lbl_trap">罠</i></td><td data-i18n="gTrapN">トラップ</td><td data-i18n="gTrapD">床に置く。円に入ったおじさんが10秒しびれる</td></tr>
+          <tr><td><i style="background:#fde047" data-i18n="lbl_stun">雷</i></td><td data-i18n="gStunN">スタンガン</td><td data-i18n="gStunD">つかまっても1回だけ自動で反撃（おじさん5秒しびれる）</td></tr>
+          <tr><td><i style="background:#c792ea" data-i18n="lbl_key">鍵</i></td><td data-i18n="gKeyN">ドアの鍵</td><td data-i18n="gKeyD">隠れたドアを開けられない（自動・2個まで落ちる）</td></tr>
+        </table>
+        <p class="legend" data-i18n="legend">右上のマップ：<span style="color:#ff8fb8">●あなた</span>　<span style="color:#ff5a5a">●おじさん</span>　<span style="color:#7fc4ff">■小窓つきドア</span>　🔊 音が出ます</p>
+      </div>
+      <!-- 広告枠：タイトル画面（スタートボタンより下） -->
+      <div class="ad" id="adTitle" data-i18n="adSlot"><b>広告スペース</b>ここに広告が入ります（今は見本の枠です）</div>
+      <div class="rankBox"><h4><span data-i18n="rankH">ランキング</span> <small class="rankNote"></small></h4><ol class="rankList"></ol></div>
+      <a class="backlink" href="#home" data-i18n="backHome">← ゲーム一覧へ</a>
+    </div>
+    <!-- 一時停止 -->
+    <div class="panel" id="pPause" hidden>
+      <h1 data-i18n="pauseH">一時停止</h1>
+      <p data-i18n="pauseP">おじさんも、そこで待っている。</p>
+      <button class="btn" id="resumeBtn" data-i18n="resume">つづける</button>
+      <button class="btn ghost" id="helpBtn" data-i18n="helpBtn">操作方法・ギアの説明</button>
+      <button class="btn ghost" id="quitBtn" data-i18n="quit">やめる</button>
+      <!-- 広告枠：一時停止画面 -->
+      <div class="ad" id="adPause" data-i18n="adSlot"><b>広告スペース</b>ここに広告が入ります（今は見本の枠です）</div>
+    </div>
+    <!-- 操作方法・ギアの説明（一時停止から開く） -->
+    <div class="panel" id="pHelp" hidden>
+      <h1 data-i18n="helpH">説明</h1>
+      <div id="helpGuide" style="width:100%"></div>
+      <button class="btn" id="helpBack" data-i18n="back">← もどる</button>
+      <!-- 広告枠：説明画面 -->
+      <div class="ad" id="adHelp" data-i18n="adSlot"><b>広告スペース</b>ここに広告が入ります（今は見本の枠です）</div>
+    </div>
+    <!-- ゲームオーバー -->
+    <div class="panel" id="pOver" hidden>
+      <h1 id="overTitle">つかまった</h1>
+      <p id="overText"></p>
+      <button class="btn" id="contBtn">▶ 広告を見てコンティニュー</button>
+      <button class="btn ghost" id="retryBtn" data-i18n="retry">はじめから</button>
+      <!-- 広告枠：ゲームオーバー画面 -->
+      <div class="ad" id="adOver" data-i18n="adSlot"><b>広告スペース</b>ここに広告が入ります（今は見本の枠です）</div>
+      <div class="rankBox"><h4><span data-i18n="rankH">ランキング</span> <small class="rankNote"></small></h4><ol class="rankList"></ol></div>
+      <div class="ad" id="adOver2" data-i18n="adSlot"><b>広告スペース</b>ここに広告が入ります（今は見本の枠です）</div>
+      <a class="backlink" href="#home" data-i18n="backHome">← ゲーム一覧へ</a>
+    </div>
+    <!-- 広告を見ている画面（コンティニュー用） -->
+    <div class="panel" id="pAd" hidden>
+      <div class="ad" id="adScreen" data-i18n="adVideo"><b>広告（見本）</b>ここに動画などの広告が流れます</div>
+      <p id="adCount"></p>
+      <button class="btn" id="adClose" data-i18n="adClose" disabled>コンティニューする</button>
+      <div class="ad" id="adCont" data-i18n="adSlot"><b>広告スペース</b>ここに広告が入ります（今は見本の枠です）</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script src="i18n.js"></script>
+<script src="games/nigero/game.js"></script>
+<script>
+{
+  // ページの切り替え：#nigero ならゲーム、それ以外は一覧
+  const home = document.getElementById('home'), game = document.getElementById('game');
+  function route() {
+    const inGame = location.hash === '#nigero';
+    home.hidden = inGame; game.hidden = !inGame;
+    document.body.classList.toggle('ingame', inGame);
+    if (window.Nigero) inGame ? Nigero.open() : Nigero.close();
+    if (!inGame) scrollTo(0, 0);
+  }
+  addEventListener('hashchange', route);
+  route();
+}
+</script>
+</body>
+</html>
