@@ -21,7 +21,7 @@ const SIGHT = 20;              // おじさんが見通せる距離（m）。壁
 const HEAR_DASH = 9, HEAR_WALK = 2.5; // 女の子の足音が聞こえる距離（m）
 const DOOR_COUNT = 118;       // 隠れられるドアの数（約半分に小窓）。広さに合わせて 70→118
 const DOOR_REACH = 1.3;        // ドアに隠れられる距離
-const SPAWN_EVERY = 45;        // この秒数ごとに、おじさんが1人増える（12/8 に 60→45）
+const SPAWN_EVERY = 30;        // この秒数ごとに、おじさんが1人増える（12/8 に 60→45→30）
 const OJI_DELAY = 3;           // 開始から動き出すまで（秒）
 const CATCH_DIST = 0.8, WARN_DIST = 9;
 const AD_SECONDS = 5;          // コンティニュー広告の長さ（見本）
@@ -40,6 +40,7 @@ const ITEM_MAX = 9, ITEM_EVERY = 15;   // 同時に落ちている最大数、�
 const SPEED_STEP = 0.05, SPEED_STACK = 5; // 1個で+5%、最大5個（+25%）まで重ねられる。5個そろうと、もう落ちてこない
 // ハイスペおじさん（通信機で呼ぶ）：ふつうの1.25倍速い。2分しのぐとギアを4つもらえる
 const HS_TIME = 120, HS_SPEED = 1.25, HS_REWARD = 4, RADIO_EVERY = 3;
+const HS_EVERY = 5, HS_ALL_AT = 21; // 5の倍数人目の追加はハイスペ。21人目の追加で全員ハイスペ、以降もずっとハイスペ
 // 速さ以外は何個でも持てる（12/8 変更）。ただし鍵は2個持っていると落ちてこない
 const KEY_MAX = 2;
 const SMOKE_TIME = 8, TRAP_STUN = 10, GUN_STUN = 5;
@@ -587,18 +588,22 @@ function useRadio() {
   if (state !== 'playing' || !player.hidden || inv.radio <= 0 || hs) return;
   inv.radio--;
   const d = player.hidden;
-  hs = addOji(0.6, 2); hs.hs = true; hsUntil = gameT + HS_TIME;
+  hs = addOji(0.6, 2); makeHS(hs); hsUntil = gameT + HS_TIME;
   hs.mode = 'open'; hs.door = d; hs.target = [d.cx, d.cz]; hs.path = null; hs.repath = 0;
-  // 見た目：黒っぽいスーツで、ひとまわり大きい
-  hs.model.root.traverse(m => {
+  sfx('radioGet'); thud(0.7, 40);
+  toast(T('radioUsed'));
+  setTimeout(() => { if (hs) toast(T('hsNotice')); }, 2400);
+}
+// ハイスペおじさんにする：1.25倍速。見た目は黒っぽいスーツで、ひとまわり大きい
+function makeHS(o) {
+  if (o.hs) return;
+  o.hs = true;
+  o.model.root.traverse(m => {
     if (!m.isMesh || !m.material?.color) return;
     m.material = m.material.clone(); m.material.color.multiplyScalar(0.42);
     if (m.material.emissive) m.material.emissive.setHex(0x1a0000);
   });
-  hs.model.root.scale.setScalar(1.07);
-  sfx('radioGet'); thud(0.7, 40);
-  toast(T('radioUsed'));
-  setTimeout(() => { if (hs) toast(T('hsNotice')); }, 2400);
+  o.model.root.scale.setScalar(1.07);
 }
 function endHighSpec() {
   scene.remove(hs.model.root); ojis = ojis.filter(o => o !== hs); hs = null;
@@ -854,6 +859,14 @@ function bindInput() {
   const lookEnd = e => { if (e.pointerId === look.id) look.id = null; };
   canvas.addEventListener('pointerup', lookEnd); canvas.addEventListener('pointercancel', lookEnd);
   $('game').addEventListener('contextmenu', e => e.preventDefault());
+  // マップは長押しで拡大（離すと戻る）。PC は M を押している間
+  const mapEl = $('map'); let mapTimer = 0;
+  const mapBig = v => { clearTimeout(mapTimer); mapEl.classList.toggle('big', v); };
+  mapEl.addEventListener('pointerdown', e => { e.preventDefault(); mapEl.setPointerCapture(e.pointerId); mapTimer = setTimeout(() => mapBig(true), 250); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => mapEl.addEventListener(n, () => mapBig(false)));
+  addEventListener('keydown', e => { if (e.code === 'KeyM' && running && state === 'playing') mapBig(true); });
+  addEventListener('keyup', e => { if (e.code === 'KeyM') mapBig(false); });
+  addEventListener('blur', () => mapBig(false));
 
   // ボタン
   $('startBtn').addEventListener('click', () => { saveName(); newGame(); play(); });
@@ -877,7 +890,7 @@ function lockPointer() {
 
 // ===== 画面の切り替え =====
 const panels = { title: 'pTitle', pause: 'pPause', over: 'pOver', ad: 'pAd', help: 'pHelp' };
-function showPanel(name) {
+function showPanel(name) { $('map')?.classList.remove('big');
   state = name;
   for (const k in panels) $(panels[k]).hidden = k !== name;
   $('overlay').hidden = false;
@@ -934,7 +947,7 @@ function newGame() {
   nextSpawn = SPAWN_EVERY; repathTimer = 0; noticeTimer = 0;
   // 強化ギア：持ち物をリセットし、最初は中央ホールに1つ＋ほかの広い場所に3つ
   clearItems();
-  inv.smoke = inv.trap = inv.stun = inv.key = inv.radio = 0; hs = null; hsUntil = 0; spawnCount = 0; speedStacks = 0; smokeUntil = 0; safeUntil = 0; toastTimer = 0;
+  $('notice').textContent = T('notice'); inv.smoke = inv.trap = inv.stun = inv.key = inv.radio = 0; hs = null; hsUntil = 0; spawnCount = 0; speedStacks = 0; smokeUntil = 0; safeUntil = 0; toastTimer = 0;
   nextItem = ITEM_EVERY;
   spawnItem(true); for (let i = 0; i < 5; i++) spawnItem(false);
   spawnItem(false, 'radio'); // 通信機は開始時に1つ
@@ -1085,11 +1098,10 @@ function drawMap() {
   const ang = Math.atan2(-Math.cos(player.yaw), -Math.sin(player.yaw));
   g.fillStyle = 'rgba(255,143,184,.3)';
   g.beginPath(); g.moveTo(px, pz); g.arc(px, pz, 50, ang - 0.55, ang + 0.55); g.closePath(); g.fill();
-  g.lineWidth = 3; g.strokeStyle = '#fff';
-  g.fillStyle = '#ff8fb8'; g.beginPath(); g.arc(px, pz, 8, 0, Math.PI * 2); g.fill(); g.stroke();
   g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const it of items) { // 落ちている強化ギア
-    g.fillStyle = ITEM_TYPES[it.type].color; g.beginPath(); g.arc(it.x * k, it.z * k, 6, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 1.5; g.strokeStyle = 'rgba(0,0,0,.7)';
+  for (const it of items) { // 落ちている強化ギア（星）
+    g.fillStyle = ITEM_TYPES[it.type].color; star(g, it.x * k, it.z * k, 9, 4); g.fill(); g.stroke();
   }
   for (const t of traps) { // 置いたトラップ
     g.strokeStyle = '#f6a54a'; g.lineWidth = 2; g.fillStyle = 'rgba(246,165,74,.25)'; g.beginPath(); g.arc(t.x * k, t.z * k, Math.max(6, TRAP_R * k), 0, Math.PI * 2); g.fill(); g.stroke();
@@ -1100,6 +1112,16 @@ function drawMap() {
     g.fillStyle = o.hs ? '#b44dff' : '#ff4a4a'; g.beginPath(); g.arc(ox, oz, o.hs ? 11 : 9, 0, Math.PI * 2); g.fill(); g.stroke();
     g.fillStyle = '#fff'; g.fillText(T('mapOji'), ox, oz + 1);
   }
+  // 女の子（矢印）：向いている方へとがる。いちばん上に描く
+  g.save(); g.translate(px, pz); g.rotate(ang);
+  g.beginPath(); g.moveTo(15, 0); g.lineTo(-9, -10); g.lineTo(-4, 0); g.lineTo(-9, 10); g.closePath();
+  g.fillStyle = '#ff8fb8'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.stroke(); g.fill();
+  g.restore();
+}
+function star(g, x, y, R, r) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r : R; g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+  g.closePath();
 }
 
 // ===== 毎フレームの更新 =====
@@ -1147,10 +1169,13 @@ function updateOjis(dt) {
   // 1分ごとに1人増える（隠れていても時間は進む）
   if (gameT >= nextSpawn) {
     nextSpawn += SPAWN_EVERY;
-    addOji(0.6, 2);
+    const o = addOji(0.6, 2);
     noticeTimer = 3;
     thud(0.6, 45);
     spawnCount++;
+    if (spawnCount === HS_ALL_AT) { ojis.forEach(makeHS); $('notice').textContent = T('allHs'); noticeTimer = 4.5; thud(0.9, 30); }
+    else if (spawnCount > HS_ALL_AT || spawnCount % HS_EVERY === 0) { makeHS(o); $('notice').textContent = T('hsSpawn'); }
+    else $('notice').textContent = T('notice');
     if (spawnCount % RADIO_EVERY === 0) { spawnItem(false, 'radio'); setTimeout(() => toast(T('radioDrop')), 1500); } // 3人増えるたびに通信機
   }
   // ハイスペおじさん：2分たったら帰っていき、ごほうびにギアを4つ

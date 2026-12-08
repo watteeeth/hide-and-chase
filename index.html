@@ -157,6 +157,8 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
 #adScreen{min-height:220px;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #adCount{font-size:13px;color:var(--sub)}
 @media (max-width:760px),(max-height:500px){#map{width:130px;height:130px}}
+#map{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;z-index:5}
+#map.big{width:min(88vmin,620px);height:min(88vmin,620px);top:50%;right:auto;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.85);z-index:20}
 </style>
 </head>
 <body>
@@ -267,6 +269,7 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
           <tr><td data-i18n="cSmoke"></td><td><kbd>Q</kbd> / <kbd>1</kbd></td><td data-i18n="cSmokeSP"></td></tr>
           <tr><td data-i18n="cTrap"></td><td><kbd>F</kbd> / <kbd>2</kbd></td><td data-i18n="cTrapSP"></td></tr>
           <tr><td data-i18n="cRadio"></td><td><kbd>R</kbd> / <kbd>3</kbd></td><td data-i18n="cRadioSP"></td></tr>
+          <tr><td data-i18n="cMap"></td><td data-i18n="cMapPC"></td><td data-i18n="cMapSP"></td></tr>
           <tr><td data-i18n="pause"></td><td><kbd>Esc</kbd></td><td>⏸</td></tr>
         </table>
         <h4><span data-i18n="gearH">強化ギア</span> <small data-i18n="gearSub">光る玉に近づくと拾う</small></h4>
