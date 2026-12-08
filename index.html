@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>web game</title>
+<!-- ホーム画面に追加すると、アドレスバーなしの全画面で開ける（iPhone・Android） -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hide&amp;Chase">
+<meta name="theme-color" content="#050506">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="claude:search" content="ブラウザで遊べる自作ゲームを並べたゲームサイト。一覧からゲームを選んで遊べる。1本目は古いビルの暗い廊下で、追いかけてくるおじさんから逃げる一人称3Dホラー迷路ゲーム「Hide and Chase」。日本語・英語・韓国語・中国語に対応。生存時間のランキングと広告枠つき。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
@@ -95,7 +103,7 @@ body.touch #cross{display:none}
 #knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(0,0,0,.5)}
 #dashBtn{position:absolute;right:calc(28px + env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;background:rgba(63,191,127,.35);border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:bold;font-size:17px;display:flex;align-items:center;justify-content:center;text-shadow:0 1px 3px #000}
 #dashBtn.on{background:rgba(63,191,127,.85);transform:scale(.95)}
-#pauseBtn{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(76px + env(safe-area-inset-top));width:44px;height:44px;border-radius:10px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:18px}
+#pauseBtn{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(104px + env(safe-area-inset-top));width:44px;height:44px;border-radius:10px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:18px}
 #lookHint{position:absolute;right:24px;bottom:calc(250px + env(safe-area-inset-bottom));font-size:12px;color:rgba(255,255,255,.55);pointer-events:none;text-align:right}
 
 /* ゲームの上にかぶせる画面 */
@@ -124,6 +132,11 @@ body.touch .gtab.ctrl td:nth-child(3),body:not(.touch) .gtab.ctrl td:nth-child(2
 .langBox select{font:inherit;font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #555;background:#111;color:#e9e8e3;cursor:pointer}
 #home{position:relative}
 .gtab i{min-width:24px;width:auto !important;padding:0 4px;border-radius:12px !important}
+.iosTip{font-size:13px;color:#e9e8e3;background:rgba(127,196,255,.12);border:1px solid rgba(127,196,255,.35);border-radius:10px;padding:8px 12px;margin:0}
+/* スマホのプレイ画面：重なりを直す（12/8） */
+body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;right:calc(224px + env(safe-area-inset-right));max-width:40vw;text-align:right;font-size:12px;line-height:1.5}
+@media (max-width:760px),(max-height:500px){body.touch #inv{right:calc(154px + env(safe-area-inset-right))}}
+@media (max-height:500px){#lookHint{display:none}}
 .guide .legend{margin:8px 0 2px;font-size:12px;color:#9b9d9f}
 .btn{font:inherit;font-size:18px;min-height:48px;padding:8px 32px;border:0;border-radius:99px;background:var(--light);color:#111;font-weight:bold;cursor:pointer}
 .btn.red{background:var(--red);color:#fff}
@@ -232,6 +245,7 @@ body.touch .gtab.ctrl td:nth-child(3),body:not(.touch) .gtab.ctrl td:nth-child(2
       <div class="namebox"><label for="nameIn" data-i18n="nameLabel">なまえ</label><input id="nameIn" maxlength="12" placeholder="ランキングに出る名前" data-i18n-ph="namePh" autocomplete="nickname"></div>
       <p class="mytag"><span data-i18n="myTag">あなたの番号</span> <b id="myTag">#----</b><br><small data-i18n="myTagNote">名前のうしろに付いて、同じ名前の人と区別されます</small></p>
       <button class="btn red" id="startBtn" data-i18n="start">スタート</button>
+      <p class="iosTip" id="iosTip" hidden data-i18n="iosTip"></p>
       <div class="guide" id="guide">
         <h4 data-i18n="ctrlH">操作</h4>
         <table class="gtab ctrl">

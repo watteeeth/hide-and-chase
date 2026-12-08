@@ -855,6 +855,15 @@ function play() {
   $('overlay').hidden = true;
   initAudio();
   lockPointer();
+  goFullscreen();
+}
+// スマホ：アドレスバーを隠すため全画面にする（Android・iPad は対応。iPhone の Safari は非対応なので、ホーム画面に追加してもらう）
+const isStandalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+function goFullscreen() {
+  if (!isTouch || isStandalone() || document.fullscreenElement || document.webkitFullscreenElement) return;
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) return;
+  try { const p = req.call(el, { navigationUI: 'hide' }); p?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
 }
 function newGame() {
   genMaze();
@@ -1273,6 +1282,9 @@ window.Nigero = {
       init();
       if (isTouch) {
         document.body.classList.add('touch');
+        // iPhone の Safari で開いているときだけ、「ホーム画面に追加」の案内を出す
+        const iOS = /iPhone|iPod/.test(navigator.userAgent);
+        $('iosTip').hidden = !(iOS && !isStandalone() && !document.documentElement.requestFullscreen);
       }
       // 一時停止 →「操作方法・ギアの説明」で開く画面に、タイトルと同じ説明を入れる
       $('helpGuide').appendChild($('guide').cloneNode(true)).removeAttribute('id');

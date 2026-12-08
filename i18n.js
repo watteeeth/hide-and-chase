@@ -23,6 +23,10 @@ const D = {
     '<b>광고 (샘플)</b>여기에 동영상 광고가 재생됩니다', '<b>广告（示例）</b>这里将播放视频广告'],
   rankSec: ['「Hide and Chase」生存時間ランキング', '“Hide and Chase” survival ranking', '「Hide and Chase」 생존 시간 랭킹', '「Hide and Chase」生存时间排行榜'],
   top10: ['トップ10', 'Top 10', 'TOP 10', '前10名'],
+  iosTip: ['📱 iPhone は、Safari の「共有」→「ホーム画面に追加」から開くと、上のアドレスバーなしの全画面で遊べます',
+    '📱 On iPhone, tap Share → “Add to Home Screen” in Safari and open it from there to play full screen without the address bar',
+    '📱 iPhone은 Safari의 「공유」→「홈 화면에 추가」로 열면 주소창 없이 전체 화면으로 즐길 수 있습니다',
+    '📱 iPhone 请在 Safari 中点「分享」→「添加到主屏幕」，从主屏幕打开即可无地址栏全屏游玩'],
   langLabel: ['言語', 'Language', '언어', '语言'],
 
   // ===== プレイ中の画面 =====
