@@ -94,6 +94,7 @@ body.touch #inv{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
 .gear{position:absolute;right:calc(136px + env(safe-area-inset-right));width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.5);color:#fff;font:inherit;font-weight:bold;font-size:13px;line-height:1.2;white-space:pre-line;text-shadow:0 1px 3px #000}
 #smokeBtn{bottom:calc(120px + env(safe-area-inset-bottom));background:rgba(196,196,212,.35)}
 #trapBtn{bottom:calc(40px + env(safe-area-inset-bottom));background:rgba(246,165,74,.35)}
+#radioBtn{bottom:calc(200px + env(safe-area-inset-bottom));background:rgba(163,230,53,.4);font-size:12px}
 .gear.empty{opacity:.35}
 #cross{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#fff;border-radius:50%;opacity:.5;pointer-events:none}
 #touch{display:none}
@@ -234,6 +235,7 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
     <button id="hideBtn" hidden>隠れる</button>
     <button id="smokeBtn" class="gear">煙幕</button>
     <button id="trapBtn" class="gear">罠</button>
+    <button id="radioBtn" class="gear" hidden>通信機</button>
     <button id="pauseBtn" aria-label="一時停止" data-i18n-aria="pause">⏸</button>
     <div id="lookHint" data-i18n="lookHint">画面をなぞって<br>向きを変える</div>
   </div>
@@ -264,6 +266,7 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
           <tr><td data-i18n="cHide"></td><td data-i18n="cHidePC"></td><td data-i18n="cHideSP"></td></tr>
           <tr><td data-i18n="cSmoke"></td><td><kbd>Q</kbd> / <kbd>1</kbd></td><td data-i18n="cSmokeSP"></td></tr>
           <tr><td data-i18n="cTrap"></td><td><kbd>F</kbd> / <kbd>2</kbd></td><td data-i18n="cTrapSP"></td></tr>
+          <tr><td data-i18n="cRadio"></td><td><kbd>R</kbd> / <kbd>3</kbd></td><td data-i18n="cRadioSP"></td></tr>
           <tr><td data-i18n="pause"></td><td><kbd>Esc</kbd></td><td>⏸</td></tr>
         </table>
         <h4><span data-i18n="gearH">強化ギア</span> <small data-i18n="gearSub">光る玉に近づくと拾う</small></h4>
@@ -273,6 +276,7 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
           <tr><td><i style="background:#f6a54a" data-i18n="lbl_trap">罠</i></td><td data-i18n="gTrapN">トラップ</td><td data-i18n="gTrapD">床に置く。円に入ったおじさんが10秒しびれる</td></tr>
           <tr><td><i style="background:#fde047" data-i18n="lbl_stun">雷</i></td><td data-i18n="gStunN">スタンガン</td><td data-i18n="gStunD">つかまっても1回だけ自動で反撃（おじさん5秒しびれる）</td></tr>
           <tr><td><i style="background:#c792ea" data-i18n="lbl_key">鍵</i></td><td data-i18n="gKeyN">ドアの鍵</td><td data-i18n="gKeyD">隠れたドアを開けられない（自動・2個まで落ちる）</td></tr>
+          <tr><td><i style="background:#a3e635" data-i18n="lbl_radio">信</i></td><td data-i18n="gRadioN">通信機</td><td data-i18n="gRadioD"></td></tr>
         </table>
         <p class="legend" data-i18n="legend">右上のマップ：<span style="color:#ff8fb8">●あなた</span>　<span style="color:#ff5a5a">●おじさん</span>　<span style="color:#7fc4ff">■小窓つきドア</span>　🔊 音が出ます</p>
       </div>

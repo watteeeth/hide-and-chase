@@ -21,7 +21,7 @@ const SIGHT = 20;              // おじさんが見通せる距離（m）。壁
 const HEAR_DASH = 9, HEAR_WALK = 2.5; // 女の子の足音が聞こえる距離（m）
 const DOOR_COUNT = 118;       // 隠れられるドアの数（約半分に小窓）。広さに合わせて 70→118
 const DOOR_REACH = 1.3;        // ドアに隠れられる距離
-const SPAWN_EVERY = 60;        // この秒数ごとに、おじさんが1人増える
+const SPAWN_EVERY = 45;        // この秒数ごとに、おじさんが1人増える（12/8 に 60→45）
 const OJI_DELAY = 3;           // 開始から動き出すまで（秒）
 const CATCH_DIST = 0.8, WARN_DIST = 9;
 const AD_SECONDS = 5;          // コンティニュー広告の長さ（見本）
@@ -33,9 +33,13 @@ const ITEM_TYPES = {
   trap:  { label: '罠', name: 'トラップ', color: '#f6a54a', w: 20, sfx: 'trapGet' },
   stun:  { label: '雷', name: 'スタンガン', color: '#fde047', w: 15, sfx: 'stunGet' },
   key:   { label: '鍵', name: 'ドアの鍵', color: '#c792ea', w: 20, sfx: 'keyGet' },
+  // 通信機：ほかのギアとは別あつかい。ランダムには出ない（w: 0）。開始時と、おじさんが3人増えるたびに1つだけ落ちる
+  radio: { label: '信', name: '通信機', color: '#a3e635', w: 0, sfx: 'radioGet' },
 };
 const ITEM_MAX = 9, ITEM_EVERY = 15;   // 同時に落ちている最大数、何秒ごとに増えるか
-const SPEED_STEP = 0.05, SPEED_STACK = 4; // 1個で+5%、最大4個（+20%）まで重ねられる
+const SPEED_STEP = 0.05, SPEED_STACK = 5; // 1個で+5%、最大5個（+25%）まで重ねられる。5個そろうと、もう落ちてこない
+// ハイスペおじさん（通信機で呼ぶ）：ふつうの1.25倍速い。2分しのぐとギアを4つもらえる
+const HS_TIME = 120, HS_SPEED = 1.25, HS_REWARD = 4, RADIO_EVERY = 3;
 // 速さ以外は何個でも持てる（12/8 変更）。ただし鍵は2個持っていると落ちてこない
 const KEY_MAX = 2;
 const SMOKE_TIME = 8, TRAP_STUN = 10, GUN_STUN = 5;
@@ -47,7 +51,8 @@ let grid, wallMeshes = [], lamps = [], lampLights = [];
 let ojis = [], repathTimer = 0, nextSpawn = SPAWN_EVERY, noticeTimer = 0; // おじさんは何人もいる
 let doors = [], doorGroup = null, locker = null, nearDoor = null;
 let items = [], traps = [], itemSpots = [], itemMats = {}, nextItem = ITEM_EVERY;
-const inv = { smoke: 0, trap: 0, stun: 0, key: 0 };
+const inv = { smoke: 0, trap: 0, stun: 0, key: 0, radio: 0 };
+let hs = null, hsUntil = 0, spawnCount = 0; // ハイスペおじさん・増えたおじさんの数
 let speedStacks = 0, smokeUntil = 0, safeUntil = 0, toastTimer = 0, fxTimer = 0;
 const player = { x: 0, z: 0, yaw: 0, pitch: 0, stamina: 1, hidden: null, hideYaw: 0, moving: false, dashing: false };
 // elapsed＝点数になる生存時間（隠れている間は止まる）、gameT＝ゲーム内の時計（止まらない）
@@ -481,18 +486,20 @@ function clearOjis() { ojis.forEach(o => scene.remove(o.model.root)); ojis = [];
 function pickType() {
   // 鍵は「持っている数＋落ちている数」が KEY_MAX 以上なら出さない（使ったらまた出る）
   const keyFull = inv.key + items.filter(it => it.type === 'key').length >= KEY_MAX;
-  const list = Object.entries(ITEM_TYPES).filter(([k]) => !(k === 'key' && keyFull)), sum = list.reduce((a, [, t]) => a + t.w, 0);
+  // 速さは「重ねた数＋落ちている数」が5以上なら出さない
+  const speedFull = speedStacks + items.filter(it => it.type === 'speed').length >= SPEED_STACK;
+  const list = Object.entries(ITEM_TYPES).filter(([k, t]) => t.w > 0 && !(k === 'key' && keyFull) && !(k === 'speed' && speedFull)), sum = list.reduce((a, [, t]) => a + t.w, 0);
   let r = Math.random() * sum;
   for (const [k, t] of list) { r -= t.w; if (r < 0) return k; }
   return 'speed';
 }
-function spawnItem(inPlaza) {
+function spawnItem(inPlaza, forceType) {
   const pool = itemSpots.filter(([x, z]) => (!inPlaza || zone[z][x] === 1)
     && !items.some(it => it.cx === x && it.cz === z)
     && Math.hypot((x + .5) * S - player.x, (z + .5) * S - player.z) > 4);
   if (!pool.length) return;
   const [cx, cz] = pool[Math.random() * pool.length | 0];
-  const type = pickType(), x = (cx + .5) * S, z = (cz + .5) * S;
+  const type = forceType || pickType(), x = (cx + .5) * S, z = (cz + .5) * S;
   const sprite = new THREE.Sprite(itemMats[type].sprite); sprite.scale.set(0.6, 0.6, 1); sprite.position.set(x, 1.0, z);
   const ring = new THREE.Mesh(ringGeo, itemMats[type].ring); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.012, z);
   scene.add(sprite, ring);
@@ -553,7 +560,7 @@ function updateItems(dt) {
     scene.remove(it.sprite, it.ring); items.splice(i, 1);
   }
   // 時間がたつと新しく落ちてくる
-  if (gameT >= nextItem) { nextItem += ITEM_EVERY; if (items.length < ITEM_MAX) spawnItem(false); }
+  if (gameT >= nextItem) { nextItem += ITEM_EVERY; if (items.filter(it => it.type !== 'radio').length < ITEM_MAX) spawnItem(false); }
   // トラップにおじさんがかかる
   for (let i = traps.length - 1; i >= 0; i--) {
     const tr = traps[i];
@@ -574,6 +581,35 @@ function useSmoke() {
   for (const o of ojis) if (o.mode === 'chase') { o.seen = false; o.mode = 'search'; o.target = o.last; o.path = null; o.repath = 0; }
   thud(0.4, 140); toast(T('smokeOn', { s: SMOKE_TIME }));
 }
+// 通信機：ドアの中でだけ使える。ハイスペおじさんが2分間あらわれる。
+// 電波をたどって、使ったドアへまっすぐ来る（ずっと隠れていると開けられるので、来る前に出て逃げる）
+function useRadio() {
+  if (state !== 'playing' || !player.hidden || inv.radio <= 0 || hs) return;
+  inv.radio--;
+  const d = player.hidden;
+  hs = addOji(0.6, 2); hs.hs = true; hsUntil = gameT + HS_TIME;
+  hs.mode = 'open'; hs.door = d; hs.target = [d.cx, d.cz]; hs.path = null; hs.repath = 0;
+  // 見た目：黒っぽいスーツで、ひとまわり大きい
+  hs.model.root.traverse(m => {
+    if (!m.isMesh || !m.material?.color) return;
+    m.material = m.material.clone(); m.material.color.multiplyScalar(0.42);
+    if (m.material.emissive) m.material.emissive.setHex(0x1a0000);
+  });
+  hs.model.root.scale.setScalar(1.07);
+  sfx('radioGet'); thud(0.7, 40);
+  toast(T('radioUsed'));
+  setTimeout(() => { if (hs) toast(T('hsNotice')); }, 2400);
+}
+function endHighSpec() {
+  scene.remove(hs.model.root); ojis = ojis.filter(o => o !== hs); hs = null;
+  const got = [];
+  for (let i = 0; i < HS_REWARD; i++) {
+    const k = pickType();
+    if (k === 'speed') speedStacks = Math.min(SPEED_STACK, speedStacks + 1); else inv[k]++;
+    got.push(T('item_' + k));
+  }
+  sfx('stunGet'); toast(T('hsSurvived', { items: got.join('・') })); toastTimer = 4;
+}
 function useTrap() {
   if (state !== 'playing' || inv.trap <= 0 || player.hidden) return;
   inv.trap--;
@@ -590,7 +626,7 @@ function useTrap() {
 function invText() {
   const parts = [];
   if (speedStacks) parts.push(T('invSpeed', { p: speedStacks * 5 }));
-  parts.push(`${isTouch ? '' : '[Q]'}${T('smoke')}×${inv.smoke}`, `${isTouch ? '' : '[F]'}${T('invTrap')}×${inv.trap}`, `${T('invStun')}×${inv.stun}`, `${T('invKey')}×${inv.key}`);
+  parts.push(`${isTouch ? '' : '[Q]'}${T('smoke')}×${inv.smoke}`, `${isTouch ? '' : '[F]'}${T('invTrap')}×${inv.trap}`, `${T('invStun')}×${inv.stun}`, `${T('invKey')}×${inv.key}`, `${T('invRadio')}×${inv.radio}`);
   return parts.join('　');
 }
 
@@ -744,6 +780,7 @@ const SFX = {
   trapSet(t) { nz(t, 0.35, 0.55, 'lowpass', 1800, 1, 300); tn(t, 0.25, 0.3, 'square', 160, 70);             // ガシャン
                tn(t + 0.01, 0.4, 0.12, 'triangle', 1250); tn(t + 0.01, 0.35, 0.1, 'triangle', 1870); SFX.click(t + 0.12, 0.3); },
   stunGet(t) { SFX.click(t, 0.3); SFX.click(t + 0.08, 0.25); SFX.click(t + 0.3, 0.3); SFX.click(t + 0.38, 0.25); buzz(t + 0.6, 0.22, 0.25); }, // カチャカチャ…ビリッ
+  radioGet(t) { nz(t, 0.22, 0.2, 'bandpass', 1800, 0.7); nz(t + 0.26, 0.12, 0.15, 'bandpass', 2400, 0.7); tn(t + 0.42, 0.09, 0.08, 'square', 1250); }, // ザザッ…ピッ
   smokeGet(t) { nz(t, 0.05, 0.13, 'bandpass', 4500, 1.5); nz(t + 0.045, 0.06, 0.09, 'bandpass', 3200, 1.5); },  // カシャ（小さめ）
   keyGet(t) { tn(t, 0.45, 0.07, 'triangle', 2637); tn(t, 0.35, 0.04, 'sine', 3951);                          // チャリンッ（小さめ）
               tn(t + 0.09, 0.5, 0.06, 'triangle', 3136); tn(t + 0.09, 0.4, 0.035, 'sine', 4699); },
@@ -774,6 +811,7 @@ function bindInput() {
     if (running && state === 'playing' && e.code === 'KeyE' && !e.repeat) toggleHide();
     if (running && state === 'playing' && (e.code === 'KeyQ' || e.code === 'Digit1') && !e.repeat) useSmoke(); // Q（または1）＝煙幕
     if (running && state === 'playing' && (e.code === 'KeyF' || e.code === 'Digit2') && !e.repeat) useTrap(); // F（または2）＝トラップ
+    if (running && state === 'playing' && (e.code === 'KeyR' || e.code === 'Digit3') && !e.repeat) useRadio(); // R（または3）＝通信機（ドアの中）
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -827,6 +865,7 @@ function bindInput() {
   $('pauseBtn').addEventListener('click', () => { if (state === 'playing') showPanel('pause'); });
   $('hideBtn').addEventListener('pointerdown', e => { e.preventDefault(); toggleHide(); });
   $('smokeBtn').addEventListener('pointerdown', e => { e.preventDefault(); useSmoke(); });
+  $('radioBtn').addEventListener('pointerdown', e => { e.preventDefault(); useRadio(); });
   $('trapBtn').addEventListener('pointerdown', e => { e.preventDefault(); useTrap(); });
   $('contBtn').addEventListener('click', () => { if (!contUsed) watchAd(); });
   $('adClose').addEventListener('click', () => { continueGame(); play(); });
@@ -895,9 +934,10 @@ function newGame() {
   nextSpawn = SPAWN_EVERY; repathTimer = 0; noticeTimer = 0;
   // 強化ギア：持ち物をリセットし、最初は中央ホールに1つ＋ほかの広い場所に3つ
   clearItems();
-  inv.smoke = inv.trap = inv.stun = inv.key = 0; speedStacks = 0; smokeUntil = 0; safeUntil = 0; toastTimer = 0;
+  inv.smoke = inv.trap = inv.stun = inv.key = inv.radio = 0; hs = null; hsUntil = 0; spawnCount = 0; speedStacks = 0; smokeUntil = 0; safeUntil = 0; toastTimer = 0;
   nextItem = ITEM_EVERY;
   spawnItem(true); for (let i = 0; i < 5; i++) spawnItem(false);
+  spawnItem(false, 'radio'); // 通信機は開始時に1つ
 }
 function gameOver(reason) {
   showPanel('over');
@@ -1057,7 +1097,7 @@ function drawMap() {
   g.lineWidth = 3; g.strokeStyle = '#fff';
   for (const o of ojis) {
     const ox = o.x * k, oz = o.z * k;
-    g.fillStyle = '#ff4a4a'; g.beginPath(); g.arc(ox, oz, 9, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = o.hs ? '#b44dff' : '#ff4a4a'; g.beginPath(); g.arc(ox, oz, o.hs ? 11 : 9, 0, Math.PI * 2); g.fill(); g.stroke();
     g.fillStyle = '#fff'; g.fillText(T('mapOji'), ox, oz + 1);
   }
 }
@@ -1110,7 +1150,11 @@ function updateOjis(dt) {
     addOji(0.6, 2);
     noticeTimer = 3;
     thud(0.6, 45);
+    spawnCount++;
+    if (spawnCount % RADIO_EVERY === 0) { spawnItem(false, 'radio'); setTimeout(() => toast(T('radioDrop')), 1500); } // 3人増えるたびに通信機
   }
+  // ハイスペおじさん：2分たったら帰っていき、ごほうびにギアを4つ
+  if (hs && gameT >= hsUntil) endHighSpec();
   noticeTimer -= dt;
   $('notice').style.opacity = noticeTimer > 0 ? 1 : 0;
   $('ojiCount').textContent = ojis.length;
@@ -1150,7 +1194,7 @@ function updateOji(o, dt, prev, pcx, pcz, noise) {
     else if (noise && dist < noise && o.mode !== 'open') { o.mode = 'search'; o.target = [pcx, pcz]; o.path = null; o.repath = 0; }
     if (!o.target && o.mode !== 'look' && o.mode !== 'chase') { o.mode = 'wander'; o.target = randomCell(); o.path = null; o.repath = 0; }
   }
-  const speed = o.mode === 'chase' ? OJI_SEEN : (o.mode === 'search' || o.mode === 'open') ? OJI_SEARCH : OJI_WANDER;
+  const speed = (o.mode === 'chase' ? OJI_SEEN : (o.mode === 'search' || o.mode === 'open') ? OJI_SEARCH : OJI_WANDER) * (o.hs ? HS_SPEED : 1);
   let moving = false;
   if (awake && o.mode !== 'look') {
     const ocx = cellOf(o.x), ocz = cellOf(o.z);
@@ -1239,7 +1283,7 @@ function loop() {
     // ドアの案内
     nearDoor = player.hidden ? null : findNearDoor();
     const pr = $('prompt'), hb = $('hideBtn');
-    if (player.hidden) { pr.textContent = (isTouch ? '' : 'E: ') + T('promptOut'); hb.textContent = T('out'); }
+    if (player.hidden) { pr.textContent = (isTouch ? '' : 'E: ') + T('promptOut') + (!isTouch && inv.radio > 0 && !hs ? '　R: ' + T('invRadio') : ''); hb.textContent = T('out'); }
     else if (nearDoor) { pr.textContent = (isTouch ? '' : 'E: ') + T('promptIn') + T(nearDoor.win ? 'winYes' : 'winNo'); hb.textContent = T('hide'); }
     else pr.textContent = '';
     pr.style.opacity = pr.textContent ? 1 : 0;
@@ -1275,12 +1319,15 @@ function loop() {
       } else gameOver(reason);
     }
     // 強化ギアまわりの表示
-    $('inv').textContent = invText() + (gameT < smokeUntil ? '　' + T('smokeLeft', { s: (smokeUntil - gameT).toFixed(0) }) : '');
+    const hsLeft = hs ? Math.max(0, Math.ceil(hsUntil - gameT)) : 0;
+    $('inv').textContent = invText() + (gameT < smokeUntil ? '　' + T('smokeLeft', { s: (smokeUntil - gameT).toFixed(0) }) : '')
+      + (hs ? '　' + T('hsLeft', { t: `${Math.floor(hsLeft / 60)}:${String(hsLeft % 60).padStart(2, '0')}` }) : '');
     $('smoke').style.opacity = gameT < smokeUntil ? Math.min(1, (smokeUntil - gameT) / 1.5) * 0.85 : 0;
     toastTimer -= dt; $('toast').style.opacity = toastTimer > 0 ? 1 : 0;
     fxTimer -= dt; $('zapfx').style.opacity = fxTimer > 0 ? fxTimer / 0.35 : 0;
     $('smokeBtn').textContent = `${T('smoke')}\n×${inv.smoke}`; $('smokeBtn').classList.toggle('empty', inv.smoke === 0);
     $('trapBtn').textContent = `${T('trap')}\n×${inv.trap}`; $('trapBtn').classList.toggle('empty', inv.trap === 0);
+    $('radioBtn').hidden = !(player.hidden && inv.radio > 0 && !hs); $('radioBtn').textContent = `${T('invRadio')}\n×${inv.radio}`;
   } else if (state === 'title') {
     camera.rotation.y += dt * 0.12; // タイトル中はゆっくり見回す
     for (const o of ojis) poseOji(o, total, false, false);
