@@ -86,10 +86,10 @@ function grime(g, w, h, k) {
 }
 // 棟（フロアの4つの区画）ごとに腰壁の色を変える。並びは 北西・北東・南西・南東
 const WINGS = [
-  { name: '緑の棟', paint: '#4f5d55', map: '#5d7a66' },
-  { name: '青の棟', paint: '#43566f', map: '#5a7598' },
-  { name: '赤の棟', paint: '#6b4640', map: '#94594f' },
-  { name: '黄の棟', paint: '#6e6340', map: '#9a8a4e' },
+  { name: '緑の棟', paint: '#4f5d55', map: '#46524b' },
+  { name: '青の棟', paint: '#43566f', map: '#454f60' },
+  { name: '赤の棟', paint: '#6b4640', map: '#5f4744' },
+  { name: '黄の棟', paint: '#6e6340', map: '#615a45' },
 ];
 function drawWall(g, w, h, paint = '#4f5d55') {
   const split = h * 0.6;
@@ -1101,7 +1101,7 @@ function drawMap() {
   g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineWidth = 1.5; g.strokeStyle = 'rgba(0,0,0,.7)';
   for (const it of items) { // 落ちている強化ギア（星）
-    g.fillStyle = ITEM_TYPES[it.type].color; star(g, it.x * k, it.z * k, 9, 4); g.fill(); g.stroke();
+    g.fillStyle = ITEM_TYPES[it.type].color; star(g, it.x * k, it.z * k, 13, 6); g.fill(); g.stroke();
   }
   for (const t of traps) { // 置いたトラップ
     g.strokeStyle = '#f6a54a'; g.lineWidth = 2; g.fillStyle = 'rgba(246,165,74,.25)'; g.beginPath(); g.arc(t.x * k, t.z * k, Math.max(6, TRAP_R * k), 0, Math.PI * 2); g.fill(); g.stroke();
