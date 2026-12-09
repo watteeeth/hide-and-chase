@@ -63,6 +63,9 @@ const inv = { smoke: 0, trap: 0, stun: 0, key: 0, radio: 0 };
 let hs = null, hsUntil = 0, spawnCount = 0; // ハイスペおじさん・増えたおじさんの数
 let mapUnlocked = false, stepMarkOn = true; // stepMarkOn は store ができたあと（open）で読み込む
 const marks = new Map(); // おじさん → 最後の足音（足音マーク用）
+// ルームマッチ（12/9 追加）の状態。くわしくは下の「ルームマッチ」
+const match = { on: false, started: false, ended: false, host: false, peer: null, conn: null, conns: new Map(), gen: 0, myId: '', code: '',
+                lobby: [], states: new Map(), actors: new Map(), caught: new Set(), t: 0, t0: 0, timer: 0, role: 'girl', spd: 3, dead: false };
 let speedStacks = 0, smokeUntil = 0, safeUntil = 0, toastTimer = 0, fxTimer = 0;
 const player = { x: 0, z: 0, yaw: 0, pitch: 0, stamina: 1, hidden: null, hideYaw: 0, moving: false, dashing: false };
 // elapsed＝点数になる生存時間（隠れている間は止まる）、gameT＝ゲーム内の時計（止まらない）
@@ -266,6 +269,8 @@ function resize() {
 }
 
 // ===== フロアを作る =====
+// 配列をまぜる（sort(() => Math.random() - 0.5) はブラウザごとに並べ方が変わり、同じ種でも迷路がずれるのでやめた。12/9）
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function genMaze() {
   grid = Array.from({ length: G }, () => Array(G).fill(1));
   zone = Array.from({ length: G }, () => Array(G).fill(0));
@@ -274,7 +279,7 @@ function genMaze() {
   const stack = [[1, 1]]; grid[1][1] = 0;
   while (stack.length) {
     const [x, z] = stack[stack.length - 1];
-    const dirs = [[2, 0], [-2, 0], [0, 2], [0, -2]].sort(() => Math.random() - 0.5);
+    const dirs = shuffle([[2, 0], [-2, 0], [0, 2], [0, -2]]);
     let moved = false;
     for (const [dx, dz] of dirs) {
       const nx = x + dx, nz = z + dz;
@@ -401,7 +406,7 @@ function buildDoors() {
     if (!grid[z][x] || wallKind[z][x]) continue; // 柱とエレベーターにはドアを付けない
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (grid[z + dz]?.[x + dx] === 0) cands.push([x, z, dx, dz]);
   }
-  cands.sort(() => Math.random() - 0.5);
+  shuffle(cands);
   const usedWall = new Set(), usedFloor = new Set();
   const acc = new Map(), world = new THREE.Matrix4(), local = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   for (const [x, z, dx, dz] of cands) {
@@ -438,8 +443,9 @@ function findNearDoor() {
   return best;
 }
 const wrapAngle = a => ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+function actE() { if (match.started && match.role === 'oji') openDoor(); else toggleHide(); } // E：隠れる／（おじさん役）ドアを開ける
 function toggleHide() {
-  if (state !== 'playing') return;
+  if (state !== 'playing' || (match.started && match.dead)) return;
   if (player.hidden) { // 外に出る
     const d = player.hidden;
     player.hidden = null; player.x = d.x; player.z = d.z;
@@ -831,7 +837,7 @@ function bindInput() {
   addEventListener('keydown', e => {
     keys[e.code] = true;
     if (running && state === 'playing' && e.code === 'KeyP') showPanel('pause');
-    if (running && state === 'playing' && e.code === 'KeyE' && !e.repeat) toggleHide();
+    if (running && state === 'playing' && e.code === 'KeyE' && !e.repeat) actE();
     if (running && state === 'playing' && (e.code === 'KeyQ' || e.code === 'Digit1') && !e.repeat) useSmoke(); // Q（または1）＝煙幕
     if (running && state === 'playing' && (e.code === 'KeyF' || e.code === 'Digit2') && !e.repeat) useTrap(); // F（または2）＝トラップ
     if (running && state === 'playing' && (e.code === 'KeyR' || e.code === 'Digit3') && !e.repeat) useRadio(); // R（または3）＝通信機（ドアの中）
@@ -890,11 +896,11 @@ function bindInput() {
   $('startBtn').addEventListener('click', () => { saveName(); newGame(); play(); });
   $('retryBtn').addEventListener('click', () => { newGame(); play(); });
   $('resumeBtn').addEventListener('click', play);
-  $('quitBtn').addEventListener('click', () => showPanel('title'));
+  $('quitBtn').addEventListener('click', () => (match.on ? leaveRoom() : showPanel('title')));
   $('helpBtn').addEventListener('click', () => { showPanel('help'); ac?.suspend?.(); $('overlay').scrollTop = 0; });
   $('helpBack').addEventListener('click', () => { showPanel('pause'); $('overlay').scrollTop = 0; });
   $('pauseBtn').addEventListener('click', () => { if (state === 'playing') showPanel('pause'); });
-  $('hideBtn').addEventListener('pointerdown', e => { e.preventDefault(); toggleHide(); });
+  $('hideBtn').addEventListener('pointerdown', e => { e.preventDefault(); actE(); });
   $('smokeBtn').addEventListener('pointerdown', e => { e.preventDefault(); useSmoke(); });
   $('radioBtn').addEventListener('pointerdown', e => { e.preventDefault(); useRadio(); });
   $('trapBtn').addEventListener('pointerdown', e => { e.preventDefault(); useTrap(); });
@@ -918,14 +924,15 @@ function wallBetween(o) { // 女の子とおじさんの間に壁があるか（
   for (let i = 1; i < n; i++) if (isWall(x0 + dx * i / n, z0 + dz * i / n)) return true;
   return false;
 }
-function ojiStep(o, dist) { // おじさんが1歩ふみ出すたびに呼ぶ
-  if (dist > STEP_HEAR) return;
+const stepPool = () => (match.started ? [...match.actors.values()] : ojis); // 足音を出す相手
+function ojiStep(o, dist, range = STEP_HEAR) { // おじさん（対戦では相手プレイヤー）が1歩ふみ出すたびに呼ぶ
+  if (dist > range) return;
   const run = o.mode === 'chase' || o.mode === 'open'; // 走っている（両手を前に出して追ってくる）
-  const near = 1 - dist / STEP_HEAR;
+  const near = 1 - dist / range;
   let closer = 0;
-  for (const p of ojis) if (p !== o && Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < dist) closer++;
-  if (closer < STEP_VOICES) footSound(o, run, near * near * (mapUnlocked ? STEP_QUIET : 1));
-  marks.set(o, { t: total, near, run, hs: !!o.hs });
+  for (const p of stepPool()) if (p !== o && Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < dist) closer++;
+  if (closer < STEP_VOICES) footSound(o, run, near * near * (mapUnlocked && !match.started ? STEP_QUIET : 1));
+  marks.set(o, { t: total, near, run, hs: !!o.hs, girl: !!o.girl });
 }
 // 12/9 改：前の版（ノイズを急に鳴らす＋音程が下がるサイン波）は「破裂音」っぽかったので、
 // 床を踏んだときの響き（いくつかの周波数の減衰振動）を、ふわっと立ち上げて作り直した。かかと→つま先の2打＋廊下の残響
@@ -970,7 +977,7 @@ function footSound(o, run, vol) {
   p.connect(master);
   const src = ac.createBufferSource(), list = run ? stepBufs.run : stepBufs.walk;
   src.buffer = list[Math.random() * list.length | 0];
-  src.playbackRate.value = (o.hs ? 0.82 : 1) * (0.94 + Math.random() * 0.12); // ハイスペは低く重い
+  src.playbackRate.value = (o.hs ? 0.82 : o.girl ? 1.25 : 1) * (0.94 + Math.random() * 0.12); // ハイスペは低く重い、女の子は軽い
   const g = ac.createGain(); g.gain.value = vol * (run ? 0.9 : 0.6);
   src.connect(g);
   let out = g;
@@ -990,16 +997,16 @@ function drawMarks() {
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   g.clearRect(0, 0, W, H);
   if (!stepMarkOn || state !== 'playing') return;
-  const m0 = Math.min(W, H), R = m0 * 0.3, cx = W / 2, cy = H / 2, k = mapUnlocked ? MARK_QUIET : 1;
+  const m0 = Math.min(W, H), R = m0 * 0.3, cx = W / 2, cy = H / 2, k = mapUnlocked && !match.started ? MARK_QUIET : 1;
   g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 5 * dpr;
   for (const [o, m] of marks) {
     const age = total - m.t;
-    if (age > STEP_SHOW || !ojis.includes(o)) { marks.delete(o); continue; }
+    if (age > STEP_SHOW || !stepPool().includes(o)) { marks.delete(o); continue; }
     const { r, f } = relDir(o), a = Math.atan2(r, f); // 0＝前（円の上）、右回りに＋
     const s = m0 * 0.028 * (0.6 + 0.6 * m.near) * k;
     g.save(); g.translate(cx + Math.sin(a) * R, cy - Math.cos(a) * R); g.rotate(a);
     g.globalAlpha = (1 - age / STEP_SHOW) * (0.35 + 0.65 * m.near) * k;
-    g.fillStyle = m.hs ? '#c77dff' : m.run ? '#ff5a5a' : '#f2f2f2';
+    g.fillStyle = m.girl ? '#ff8fb8' : m.hs ? '#c77dff' : m.run ? '#ff5a5a' : '#f2f2f2';
     footPrint(g, -s * 0.5, s * 0.35, s); footPrint(g, s * 0.5, -s * 0.45, s);
     g.restore();
   }
@@ -1240,6 +1247,7 @@ function drawMap() {
     g.fillStyle = o.hs ? '#b44dff' : '#ff4a4a'; g.beginPath(); g.arc(ox, oz, o.hs ? 11 : 9, 0, Math.PI * 2); g.fill(); g.stroke();
     g.fillStyle = '#fff'; g.fillText(T('mapOji'), ox, oz + 1);
   }
+  if (match.started) drawMatchDots(g, k);
   // 女の子（矢印）：向いている方へとがる。いちばん上に描く
   g.save(); g.translate(px, pz); g.rotate(ang);
   g.beginPath(); g.moveTo(15, 0); g.lineTo(-9, -10); g.lineTo(-4, 0); g.lineTo(-9, 10); g.closePath();
@@ -1253,6 +1261,10 @@ function star(g, x, y, R, r) {
 }
 
 // ===== 毎フレームの更新 =====
+const eyeH = () => (match.started && match.role === 'oji' ? OJI_EYE : EYE); // おじさん役は目が高い
+function spdMul() { // 1人用＝速さギア、対戦＝5段階の速さ（おじさん役は女の子の1.3倍が基準）
+  return match.started ? SPD_LV[match.spd - 1] * (match.role === 'oji' ? MATCH_OJI_MUL : 1) : 1 + SPEED_STEP * speedStacks;
+}
 function updatePlayer(dt) {
   if (player.hidden) { // ドアの中：動けない。見回せるのは少しだけ
     const d = player.hidden;
@@ -1262,6 +1274,11 @@ function updatePlayer(dt) {
     player.stamina = Math.min(1, player.stamina + 0.13 * dt);
     camera.position.set(d.fx - d.dx * 0.28, EYE, d.fz - d.dz * 0.28);
     camera.rotation.set(player.pitch, player.yaw, 0);
+    return;
+  }
+  if (match.started && (match.t < 0 || (match.role === 'oji' && match.t < MATCH_OJI_WAIT))) { // 対戦：カウントダウン中・おじさんの待ち時間は動けない
+    player.moving = player.dashing = false;
+    camera.position.set(player.x, eyeH(), player.z); camera.rotation.set(player.pitch, player.yaw, 0);
     return;
   }
   let f = 0, s = 0;
@@ -1277,12 +1294,12 @@ function updatePlayer(dt) {
   player.stamina = Math.max(0, Math.min(1, player.stamina + (dashing ? -0.28 : 0.13) * dt));
   if (touchDash && player.stamina <= 0.02) setTouchDash(false); // スタミナ切れでOFF
   if (moving) {
-    const sp = (dashing ? DASH : WALK) * (1 + SPEED_STEP * speedStacks) * dt, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    const sp = (dashing ? DASH : WALK) * spdMul() * dt, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     moveWithCollision(player, (-sin * f + cos * s) * sp, (-cos * f - sin * s) * sp, PLAYER_R);
     walkPhase += dt * (dashing ? 13 : 8.5);
   }
   player.moving = moving; player.dashing = dashing;
-  camera.position.set(player.x, EYE + (moving ? Math.sin(walkPhase) * 0.045 : 0), player.z);
+  camera.position.set(player.x, eyeH() + (moving ? Math.sin(walkPhase) * 0.045 : 0), player.z);
   camera.rotation.set(player.pitch, player.yaw, 0);
 }
 function updateOjis(dt) {
@@ -1425,7 +1442,8 @@ function loop() {
   if (!running) return;
   const dt = Math.min(clock.getDelta(), 0.05);
   total += dt;
-  if (state === 'playing') {
+  if (match.started) updateMatch(dt); // 対戦中は一時停止の画面でも動き続ける
+  if (state === 'playing' && !match.started) {
     gameT += dt;
     if (!player.hidden) elapsed += dt; // 隠れている間は生存時間が増えない
     updatePlayer(dt);
@@ -1495,6 +1513,570 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
+// ===== ルームマッチ（12/9 追加：⑤ 友達と対戦。とりあえず版） =====
+// しくみ：PeerJS（WebRTC の P2P。ゴルフと同じ）。部屋を作った人がホストになり、ルームコード（4文字）で友達が参加する。
+// ホストが全員の位置を集めて配り、「つかまえた」「ドアを開けた」「勝ち負け」を決める。迷路はホストが配る種（seed）から全員が同じものを作る。
+// 女の子（逃げる）6人まで・おじさん（追う）2人まで。速さは1〜5（3＝今の速さ）。おじさん役は女の子の1.3倍が基準
+// 1人用のおじさん（AI）・ギア・マップの解禁は対戦では使わない。claude.ai のページでは WebRTC が使えないので、公開サイトだけで遊べる
+const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; // ゴルフと同じ版
+const ROOM_PREFIX = 'webgame-hidechase1-';
+const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // まぎらわしい I・O・0・1 は使わない
+const MATCH_MAX = { girl: 6, oji: 2 };
+const SPD_LV = [0.8, 0.9, 1, 1.1, 1.2];   // 速さ 1〜5 の倍率（3＝今の速さ）
+const MATCH_OJI_MUL = 1.3;                // 対戦のおじさんは女の子の1.3倍
+const MATCH_TIME = 300, MATCH_COUNT = 3, MATCH_OJI_WAIT = 10; // 制限時間（秒）・カウントダウン・おじさんが動き出すまで
+const OJI_EYE = 1.62, NET_HZ = 15;
+const GIRL_COLORS = [0xe0507a, 0x5a8de0, 0xe0a030, 0x4fb38a, 0xa070e0, 0xe07040];
+
+// 対戦の文（日本語・English・한국어・中文）。共通の i18n.js はゴルフ側も編集中なので、ここに置く
+const MD = {
+  roomBtn: ['ルームマッチ（友達と対戦）', 'Room match (play with friends)', '룸 매치 (친구와 대전)', '房间对战（和朋友对战）'],
+  roomH: ['ルームマッチ', 'Room match', '룸 매치', '房间对战'],
+  roomCreate: ['部屋を作る', 'Create a room', '방 만들기', '创建房间'],
+  roomJoin: ['参加する', 'Join', '참가', '加入'],
+  codePh: ['コード', 'Code', '코드', '代码'],
+  roomNote: ['部屋を作ると4文字のルームコードが出ます。友達はそのコードを入れて参加します。逃げる女の子は6人まで、追うおじさんは2人まで。',
+    'Create a room to get a 4-letter code. Friends enter that code to join. Up to 6 girls (run) and 2 old men (chase).',
+    '방을 만들면 4글자 룸 코드가 나옵니다. 친구는 그 코드를 입력해 참가합니다. 도망치는 소녀는 6명, 쫓는 아저씨는 2명까지.',
+    '创建房间后会出现4位房间代码，朋友输入该代码即可加入。逃跑的女孩最多6人，追赶的大叔最多2人。'],
+  roomCodeLbl: ['ルームコード', 'Room code', '룸 코드', '房间代码'],
+  roleGirl: ['女の子（逃げる）{n}/{m}', 'Girl (run) {n}/{m}', '소녀 (도망) {n}/{m}', '女孩（逃跑）{n}/{m}'],
+  roleOji: ['おじさん（追う）{n}/{m}', 'Old man (chase) {n}/{m}', '아저씨 (추격) {n}/{m}', '大叔（追赶）{n}/{m}'],
+  roleGirlS: ['女の子', 'Girl', '소녀', '女孩'],
+  roleOjiS: ['おじさん', 'Old man', '아저씨', '大叔'],
+  spdLabel: ['自分の速さ', 'Your speed', '내 속도', '自己的速度'],
+  spdNote: ['3＝ふだんの速さ。ハンデ戦に。おじさん役は女の子の1.3倍が基準です',
+    '3 = normal speed. Use it for handicaps. Old men are 1.3× a girl at the same level',
+    '3 = 보통 속도. 핸디캡용. 아저씨는 같은 단계 소녀의 1.3배입니다',
+    '3＝普通速度，可用于让分。大叔以女孩的1.3倍为基准'],
+  spdS: ['速さ{v}', 'Speed {v}', '속도{v}', '速度{v}'],
+  roomStart: ['スタート', 'Start', '시작', '开始'],
+  waitHost: ['ホストがスタートするのを待っています…', 'Waiting for the host to start…', '호스트가 시작하기를 기다리는 중…', '等待房主开始…'],
+  needBoth: ['女の子とおじさんが1人ずつ以上いるとスタートできます', 'You need at least one girl and one old man to start', '소녀와 아저씨가 1명 이상씩 있어야 시작할 수 있습니다', '至少需要女孩和大叔各1人才能开始'],
+  roomLeave: ['もどる', 'Back', '돌아가기', '返回'],
+  connecting: ['つないでいます…', 'Connecting…', '연결 중…', '连接中…'],
+  loadFail: ['通信の部品を読み込めませんでした。ネットにつながっているか確かめてください', 'Could not load the network library. Check your connection', '통신 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하세요', '无法加载通信组件，请检查网络'],
+  netFail: ['つながりませんでした（{e}）。少し待ってもう一度試してください', 'Could not connect ({e}). Wait a moment and try again', '연결하지 못했습니다 ({e}). 잠시 후 다시 시도하세요', '连接失败（{e}），请稍后再试'],
+  notFound: ['部屋が見つかりません。コードを確かめてください', 'Room not found. Check the code', '방을 찾을 수 없습니다. 코드를 확인하세요', '找不到房间，请检查代码'],
+  full: ['この部屋には入れません（満員か、もう始まっています）', "Can't join this room (full or already started)", '이 방에 들어갈 수 없습니다 (만원이거나 이미 시작됨)', '无法加入该房间（已满或已开始）'],
+  roleFull: ['その役は満員です', 'That role is full', '그 역할은 만원입니다', '该角色已满'],
+  hostLeft: ['ホストが部屋を閉じたか、通信が切れました', 'The host closed the room or the connection was lost', '호스트가 방을 닫았거나 연결이 끊겼습니다', '房主关闭了房间或连接已断开'],
+  needCode: ['4文字のコードを入れてください', 'Enter the 4-letter code', '4글자 코드를 입력하세요', '请输入4位代码'],
+  noNet: ['ルームマッチはこのページでは使えません。https://watteeeth.github.io/hide-and-chase/ で遊んでください',
+    "Room match doesn't work on this page. Play at https://watteeeth.github.io/hide-and-chase/",
+    '룸 매치는 이 페이지에서 사용할 수 없습니다. https://watteeeth.github.io/hide-and-chase/ 에서 즐기세요',
+    '此页面无法使用房间对战，请在 https://watteeeth.github.io/hide-and-chase/ 游玩'],
+  host: ['（ホスト）', '(host)', '(호스트)', '（房主）'],
+  you: ['（あなた）', '(you)', '(나)', '（你）'],
+  hudGirl: ['女の子', 'Girl', '소녀', '女孩'],
+  hudOji: ['おじさん', 'Old man', '아저씨', '大叔'],
+  hudDead: ['観戦中', 'Spectating', '관전 중', '观战中'],
+  hudLeft: ['残り', 'Left', '남은 시간', '剩余'],
+  hudAlive: ['逃げている {a}/{n}', 'Running {a}/{n}', '도망 중 {a}/{n}', '逃跑中 {a}/{n}'],
+  go: ['スタート！', 'Go!', '시작!', '开始！'],
+  ojiWait: ['おじさんは {s} 秒後に動き出す', 'Old men move in {s}s', '아저씨는 {s}초 후 움직인다', '大叔{s}秒后开始行动'],
+  caughtMe: ['つかまった…（観戦中。歩いて見て回れます）', 'Caught… (spectating — you can still walk around)', '잡혔다… (관전 중. 걸어다닐 수 있습니다)', '被抓住了…（观战中，可以四处走动）'],
+  caughtP: ['{name} がつかまった！', '{name} was caught!', '{name} 잡혔다!', '{name} 被抓住了！'],
+  leftP: ['{name} が抜けた', '{name} left', '{name} 나갔다', '{name} 离开了'],
+  winGirl: ['女の子の勝ち！ 逃げきった', 'Girls win! They escaped', '소녀 승리! 도망쳤다', '女孩获胜！成功逃脱'],
+  winOji: ['おじさんの勝ち！ 全員つかまえた', 'Old men win! Everyone was caught', '아저씨 승리! 전원 잡았다', '大叔获胜！全部抓住了'],
+  promptOpen: ['ドアを開ける', 'Open the door', '문 열기', '打开门'],
+  openBtn: ['開ける', 'Open', '열기', '打开'],
+  empty: ['だれもいない…', 'Nobody inside…', '아무도 없다…', '没有人…'],
+};
+const mt = (k, v) => {
+  const i = Math.max(0, ['ja', 'en', 'ko', 'zh'].indexOf((document.documentElement.lang || 'ja').slice(0, 2)));
+  const row = MD[k]; let s = row ? (row[i] ?? row[0]) : k;
+  if (v) s = s.replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m));
+  return s;
+};
+
+// ----- 画面（index.html はゴルフ側も編集中なので、ここで作って差し込む） -----
+function setupRoomUI() {
+  const st = document.createElement('style');
+  st.textContent = `
+#pRoom [hidden]{display:none!important}
+#pRoom .roomBox{width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.roomJoinRow{display:flex;gap:8px}
+.roomJoinRow input{flex:1;min-width:0;font-size:22px;letter-spacing:.3em;text-transform:uppercase;text-align:center;padding:8px;border-radius:10px;border:1px solid #555;background:#111;color:#fff}
+.roomMsg{min-height:1.4em;color:#cfd3d8;font-size:14px;margin:4px 0;text-align:center}.roomMsg.err{color:#ff7a7a}
+.roomCodeBox{text-align:center;color:#8d8f91;font-size:13px}
+.roomCodeBox b{display:block;font:400 44px "Dela Gothic One",sans-serif;letter-spacing:.18em;color:#fff;user-select:all}
+.roleRow{display:flex;gap:8px}.roleRow .btn{flex:1;font-size:15px;padding:10px 6px;margin:0}
+.roleRow .btn.sel{background:#d23b3b;border-color:#d23b3b;color:#fff}
+.roomList{list-style:none;margin:0;padding:0;font-size:14px;color:#e9e8e3}
+.roomList li{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.08)}
+.roomList .r-oji span:last-child{color:#ff7a7a}.roomList .r-girl span:last-child{color:#ff9cc0}
+.roomNote{font-size:12px;color:#8d8f91;line-height:1.5;margin:0}
+.roomResult{font:400 22px "Dela Gothic One",sans-serif;text-align:center;color:#fde047}
+.spdBtn{width:40px;height:40px;border-radius:50%;border:1px solid #666;background:#1a1b1d;color:#fff;font-size:22px;line-height:1;cursor:pointer;flex:none}
+#matchHud{position:absolute;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:15px;text-shadow:0 1px 4px #000;pointer-events:none;text-align:center;white-space:nowrap;color:#e9e8e3}
+#matchHud b{font-size:20px}
+body.match #hud [data-i18n],body.match #time,body.match #ojiCount,body.match #inv,body.match #smokeBtn,body.match #trapBtn,body.match #radioBtn,body.match #mapLock{display:none!important}`;
+  document.head.appendChild(st);
+  const rb = document.createElement('button'); rb.className = 'btn'; rb.id = 'roomBtn'; $('startBtn').after(rb);
+  const p = document.createElement('div'); p.className = 'panel'; p.id = 'pRoom'; p.hidden = true;
+  p.innerHTML = `<h1 data-mt="roomH"></h1>
+<p class="roomMsg" id="roomMsg"></p>
+<div class="roomBox" id="roomEntry">
+  <button class="btn red" id="roomCreate" data-mt="roomCreate"></button>
+  <div class="roomJoinRow"><input id="roomCodeIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn" id="roomJoin" data-mt="roomJoin"></button></div>
+  <p class="roomNote" data-mt="roomNote"></p>
+</div>
+<div class="roomBox" id="roomLobby" hidden>
+  <div class="roomCodeBox"><span data-mt="roomCodeLbl"></span><b id="roomCode">----</b></div>
+  <div class="roomResult" id="roomResult" hidden></div>
+  <div class="roleRow"><button class="btn" id="roleGirl"></button><button class="btn" id="roleOji"></button></div>
+  <div class="sensBox"><label><span data-mt="spdLabel"></span> <b id="spdVal">3</b><small>/5</small></label>
+    <div class="sensRow"><button class="spdBtn" id="spdDown" aria-label="-">−</button><input type="range" id="spdIn" min="1" max="5" step="1" value="3"><button class="spdBtn" id="spdUp" aria-label="+">＋</button></div>
+    <p class="roomNote" data-mt="spdNote"></p></div>
+  <ul class="roomList" id="roomList"></ul>
+  <button class="btn red" id="roomStart" data-mt="roomStart"></button>
+  <p class="roomNote" id="roomWait"></p>
+</div>
+<button class="btn ghost" id="roomLeave" data-mt="roomLeave"></button>`;
+  $('pTitle').after(p);
+  const hud = document.createElement('div'); hud.id = 'matchHud'; hud.hidden = true; $('map').before(hud);
+  panels.room = 'pRoom';
+  roomLang();
+  rb.addEventListener('click', () => {
+    initAudio(); showPanel('room'); showEntry(); roomMsg('');
+    if (window.claude) { $('roomEntry').hidden = true; roomMsg(mt('noNet'), true); } // claude.ai のページでは WebRTC が使えない
+  });
+  $('roomCreate').addEventListener('click', createRoom);
+  $('roomJoin').addEventListener('click', () => joinRoom($('roomCodeIn').value));
+  $('roomCodeIn').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('roomCodeIn').value); });
+  $('roomCodeIn').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); });
+  $('roleGirl').addEventListener('click', () => sendHost({ t: 'role', r: 'girl' }));
+  $('roleOji').addEventListener('click', () => sendHost({ t: 'role', r: 'oji' }));
+  const setSpd = v => sendHost({ t: 'spd', v: Math.max(1, Math.min(5, v)) });
+  $('spdDown').addEventListener('click', () => setSpd(match.spd - 1));
+  $('spdUp').addEventListener('click', () => setSpd(match.spd + 1));
+  $('spdIn').addEventListener('change', e => setSpd(+e.target.value));
+  $('roomStart').addEventListener('click', hostStart);
+  $('roomLeave').addEventListener('click', leaveRoom);
+  // 対戦はクリックなしで始まるので、マウスのロックは画面をクリックしたときにかける
+  $('view').addEventListener('click', () => { if (match.started && state === 'playing' && !document.pointerLockElement) lockPointer(); });
+}
+function roomLang() {
+  const p = $('pRoom'); if (!p) return;
+  p.querySelectorAll('[data-mt]').forEach(el => { el.textContent = mt(el.dataset.mt); });
+  $('roomCodeIn').placeholder = mt('codePh');
+  $('roomBtn').textContent = mt('roomBtn');
+  renderLobby();
+}
+function roomMsg(text, err) { const el = $('roomMsg'); if (!el) return; el.textContent = text; el.classList.toggle('err', !!err); }
+function showEntry() { $('roomEntry').hidden = false; $('roomLobby').hidden = true; }
+function showLobby() { $('roomEntry').hidden = true; $('roomLobby').hidden = false; }
+function renderLobby() {
+  if (!$('roomList')) return;
+  const L = match.lobby, cnt = r => L.filter(p => p.role === r).length, me = L.find(p => p.id === match.myId);
+  $('roomCode').textContent = match.code || '----';
+  $('roleGirl').textContent = mt('roleGirl', { n: cnt('girl'), m: MATCH_MAX.girl });
+  $('roleOji').textContent = mt('roleOji', { n: cnt('oji'), m: MATCH_MAX.oji });
+  $('roleGirl').classList.toggle('sel', me?.role === 'girl');
+  $('roleOji').classList.toggle('sel', me?.role === 'oji');
+  const v = me ? me.spd : 3; $('spdVal').textContent = v; $('spdIn').value = v;
+  $('roomList').innerHTML = L.map((p, i) => `<li class="r-${p.role === 'oji' ? 'oji' : 'girl'}"><span>${esc(p.name)}${i === 0 ? ' ' + esc(mt('host')) : ''}${p.id === match.myId ? ' ' + esc(mt('you')) : ''}</span><span>${esc(mt(p.role === 'oji' ? 'roleOjiS' : 'roleGirlS'))}・${esc(mt('spdS', { v: p.spd }))}</span></li>`).join('');
+  const ok = cnt('girl') >= 1 && cnt('oji') >= 1;
+  $('roomStart').hidden = !match.host; $('roomStart').disabled = !ok;
+  $('roomWait').textContent = match.host ? (ok ? '' : mt('needBoth')) : mt('waitHost');
+}
+
+// ----- 通信 -----
+function loadPeer() {
+  return new Promise((res, rej) => {
+    if (window.Peer) return res();
+    const s = document.createElement('script');
+    s.src = PEER_URL; s.onload = () => res(); s.onerror = () => rej(new Error('load'));
+    document.head.appendChild(s);
+  });
+}
+const cleanName = n => String(n || '').trim().slice(0, 12) || T('noname');
+async function createRoom() {
+  saveName(); initAudio(); leaveNet();
+  const gen = ++match.gen; match.on = true;
+  roomMsg(mt('connecting'));
+  try { await loadPeer(); } catch (e) { roomMsg(mt('loadFail'), true); return; }
+  if (gen !== match.gen) return;
+  const tryOpen = n => {
+    const code = Array.from({ length: 4 }, () => ROOM_CHARS[Math.random() * ROOM_CHARS.length | 0]).join('');
+    const p = new Peer(ROOM_PREFIX + code); match.peer = p;
+    p.on('open', id => {
+      if (gen !== match.gen) return;
+      match.host = true; match.myId = id; match.code = code;
+      match.lobby = [{ id, name: currentName(), role: 'girl', spd: 3 }]; match.role = 'girl'; match.spd = 3;
+      roomMsg(''); showLobby(); $('roomResult').hidden = true; renderLobby();
+    });
+    p.on('connection', c => { if (gen === match.gen) hostAccept(c, gen); });
+    p.on('error', e => {
+      if (gen !== match.gen) return;
+      if (e.type === 'unavailable-id' && n < 4) { p.destroy(); tryOpen(n + 1); } // コードがかぶったら作り直す
+      else if (!match.started) roomMsg(mt('netFail', { e: e.type }), true);
+    });
+    p.on('disconnected', () => { try { if (gen === match.gen) p.reconnect(); } catch (e) {} }); // 呼び出し用のサーバーと切れても、つながっている相手とはそのまま
+  };
+  tryOpen(0);
+}
+async function joinRoom(raw) {
+  const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 4) { roomMsg(mt('needCode'), true); $('roomCodeIn').focus(); return; }
+  saveName(); initAudio(); leaveNet();
+  const gen = ++match.gen; match.on = true;
+  roomMsg(mt('connecting'));
+  try { await loadPeer(); } catch (e) { roomMsg(mt('loadFail'), true); return; }
+  if (gen !== match.gen) return;
+  const p = new Peer(); match.peer = p;
+  p.on('open', id => {
+    if (gen !== match.gen) return;
+    match.myId = id; match.code = code;
+    const c = p.connect(ROOM_PREFIX + code, { reliable: true }); match.conn = c;
+    const timer = setTimeout(() => { if (gen === match.gen && !match.lobby.length) roomMsg(mt('netFail', { e: 'timeout' }), true); }, 12000);
+    c.on('open', () => { clearTimeout(timer); c.send({ t: 'hello', name: currentName() }); });
+    c.on('data', d => { if (gen === match.gen) onMsg(d); });
+    const lost = () => {
+      if (gen !== match.gen) return;
+      endLocalMatch(); leaveNet(); match.on = true;
+      showPanel('room'); showEntry(); roomMsg(mt('hostLeft'), true);
+    };
+    c.on('close', lost); c.on('error', lost);
+  });
+  p.on('error', e => { if (gen === match.gen) roomMsg(e.type === 'peer-unavailable' ? mt('notFound') : mt('netFail', { e: e.type }), true); });
+}
+function leaveNet() {
+  match.gen++;
+  if (match.conn) { try { match.conn.close(); } catch (e) {} }
+  for (const c of match.conns.values()) { try { c.close(); } catch (e) {} }
+  if (match.peer) { try { match.peer.destroy(); } catch (e) {} }
+  match.peer = match.conn = null; match.conns = new Map(); match.host = false;
+  match.lobby = []; match.myId = ''; match.code = ''; match.states = new Map();
+}
+function leaveRoom() {
+  leaveNet(); endLocalMatch(); match.on = false;
+  newGame(); camera.position.set(player.x, EYE, player.z); camera.rotation.set(0, player.yaw, 0);
+  showPanel('title');
+}
+// 自分 → ホスト（自分がホストならその場で処理）
+function sendHost(m) {
+  if (match.host) hostMsg(match.myId, m, null);
+  else if (match.conn && match.conn.open) { try { match.conn.send(m); } catch (e) {} }
+}
+// ホスト → 全員（bcast は自分にも届ける。bcastNet は相手だけ）
+function bcastNet(m) { for (const c of match.conns.values()) { try { if (c.open) c.send(m); } catch (e) {} } }
+function bcast(m) { bcastNet(m); onMsg(m); }
+function sendTo(id, m) { if (id === match.myId) onMsg(m); else { const c = match.conns.get(id); try { if (c?.open) c.send(m); } catch (e) {} } }
+const bcastLobby = () => bcast({ t: 'lobby', code: match.code, players: match.lobby });
+
+// ----- ホストの仕事 -----
+function hostAccept(c, gen) {
+  c.on('data', d => { if (gen === match.gen) hostMsg(c.peer, d, c); });
+  const lost = () => { if (gen !== match.gen || match.conns.get(c.peer) !== c) return; match.conns.delete(c.peer); dropPlayer(c.peer); };
+  c.on('close', lost); c.on('error', lost);
+}
+function hostMsg(id, m, c) {
+  if (!m || typeof m !== 'object') return;
+  const me = match.lobby.find(p => p.id === id), cnt = r => match.lobby.filter(p => p.role === r).length;
+  if (m.t === 'hello') {
+    if (me || !c) return;
+    const role = cnt('girl') < MATCH_MAX.girl ? 'girl' : cnt('oji') < MATCH_MAX.oji ? 'oji' : null;
+    if (match.started || !role) { c.send({ t: 'full' }); setTimeout(() => { try { c.close(); } catch (e) {} }, 800); return; }
+    match.conns.set(id, c);
+    match.lobby.push({ id, name: cleanName(m.name), role, spd: 3 });
+    bcastLobby();
+  } else if (m.t === 'role') {
+    if (!me || match.started || (m.r !== 'girl' && m.r !== 'oji') || me.role === m.r) return;
+    if (cnt(m.r) >= MATCH_MAX[m.r]) { sendTo(id, { t: 'roleFull' }); return; }
+    me.role = m.r; bcastLobby();
+  } else if (m.t === 'spd') {
+    if (!me || match.started) return;
+    me.spd = Math.max(1, Math.min(5, Math.round(+m.v) || 3)); bcastLobby();
+  } else if (m.t === 'st') {
+    if (!me || !match.started || ![m.x, m.z, m.y].every(Number.isFinite)) return;
+    match.states.set(id, { x: m.x, z: m.z, yaw: m.y, f: m.f | 0, h: Number.isInteger(m.h) ? m.h : -1 });
+  } else if (m.t === 'catch') { // おじさん役が女の子にさわった（ホストの知っている位置でも近いか確かめる）
+    const g = match.lobby.find(p => p.id === m.g), sg = match.states.get(m.g), so = match.states.get(id);
+    if (!me || me.role !== 'oji' || !g || g.role !== 'girl' || match.caught.has(g.id) || !match.started || match.ended || mNow() < MATCH_OJI_WAIT) return;
+    if (sg && so && sg.h < 0 && Math.hypot(sg.x - so.x, sg.z - so.z) < 3) markCaught(g.id, id);
+  } else if (m.t === 'open') { // おじさん役がドアを開けた：中に隠れている女の子はつかまる
+    if (!me || me.role !== 'oji' || !match.started || match.ended || mNow() < MATCH_OJI_WAIT) return;
+    const found = match.lobby.filter(p => p.role === 'girl' && !match.caught.has(p.id) && match.states.get(p.id)?.h === m.d);
+    if (found.length) found.forEach(p => markCaught(p.id, id)); else sendTo(id, { t: 'empty' });
+  }
+}
+function dropPlayer(id) {
+  const i = match.lobby.findIndex(p => p.id === id); if (i < 0) return;
+  match.lobby.splice(i, 1); match.states.delete(id);
+  if (match.started) bcast({ t: 'left', id });
+  bcastLobby();
+}
+function hostStart() {
+  if (!match.host || match.started) return;
+  const cnt = r => match.lobby.filter(p => p.role === r).length;
+  if (!cnt('girl') || !cnt('oji')) return;
+  match.caught = new Set(); match.ended = false;
+  bcast({ t: 'start', seed: Math.random() * 2 ** 31 | 0, players: match.lobby });
+}
+function markCaught(g, by) { match.caught.add(g); bcast({ t: 'caught', g, by }); }
+// 通信は画面の描画（requestAnimationFrame）と別のタイマーで動かす。ホストの画面が裏に回っても、判定と終わりの合図が止まらないように
+const mNow = () => performance.now() / 1000 - match.t0;
+function netTick() {
+  if (!match.started) return;
+  match.t = mNow();
+  sendHost({ t: 'st', x: Math.round(player.x * 100) / 100, z: Math.round(player.z * 100) / 100, y: Math.round(player.yaw * 100) / 100,
+             f: (player.moving ? 1 : 0) | (player.dashing ? 2 : 0), h: player.hidden ? doors.indexOf(player.hidden) : -1 });
+  if (match.host) hostTick();
+}
+function hostTick() {
+  { // みんなの位置をまとめて配る
+    const a = [];
+    for (const [id, s] of match.states) a.push([id, s.x, s.z, s.yaw, (s.f & 3) | (match.caught.has(id) ? 0 : 4), s.h]);
+    bcastNet({ t: 's', a }); applyStates(a);
+  }
+  if (match.ended || mNow() < 0) return;
+  const girls = match.lobby.filter(p => p.role === 'girl'), nOji = match.lobby.filter(p => p.role === 'oji').length;
+  const alive = girls.filter(p => !match.caught.has(p.id)).length;
+  const win = !girls.length || !alive ? 'oji' : (mNow() >= MATCH_TIME || !nOji) ? 'girl' : null;
+  if (win) { match.ended = true; bcast({ t: 'end', win }); }
+}
+
+// ----- みんなの受け取り -----
+function onMsg(m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'lobby') {
+    match.lobby = Array.isArray(m.players) ? m.players : []; match.code = m.code || match.code;
+    const me = match.lobby.find(p => p.id === match.myId);
+    if (me) { match.role = me.role; match.spd = me.spd; }
+    if (!match.started) { roomMsg(''); showLobby(); }
+    renderLobby();
+  } else if (m.t === 'full') { leaveNet(); match.on = true; showEntry(); roomMsg(mt('full'), true); }
+  else if (m.t === 'roleFull') roomMsg(mt('roleFull'), true);
+  else if (m.t === 'start') startMatch(m);
+  else if (m.t === 's') { if (match.started) applyStates(m.a); }
+  else if (m.t === 'caught') onCaught(m.g);
+  else if (m.t === 'left') { const a = match.actors.get(m.id); if (a) { toast(mt('leftP', { name: a.name })); removeActor(m.id); } }
+  else if (m.t === 'empty') toast(mt('empty'));
+  else if (m.t === 'end') endMatch(m);
+}
+function applyStates(arr) {
+  if (!Array.isArray(arr)) return;
+  for (const r of arr) {
+    if (!Array.isArray(r) || r[0] === match.myId) continue;
+    const a = match.actors.get(r[0]); if (!a || ![r[1], r[2], r[3]].every(Number.isFinite)) continue;
+    a.tx = r[1]; a.tz = r[2]; a.tyaw = r[3]; a.moving = !!(r[4] & 1); a.dash = !!(r[4] & 2); a.hid = r[5];
+    if (!(r[4] & 4)) a.alive = false;
+  }
+}
+function onCaught(g) {
+  match.caught.add(g);
+  if (g === match.myId) {
+    match.dead = true;
+    if (player.hidden) { const d = player.hidden; player.hidden = null; player.x = d.x; player.z = d.z; locker.visible = false; }
+    toast(mt('caughtMe')); toastTimer = 3.5; thud(0.9, 60);
+  } else {
+    const a = match.actors.get(g);
+    if (a) { a.alive = false; toast(mt('caughtP', { name: a.name })); thud(0.5, 70); }
+  }
+}
+
+// ----- 対戦の始まりと終わり -----
+function withSeed(seed, fn) { // 決まった種で Math.random を置きかえて fn を実行（全員が同じ迷路・ドアになる）
+  let a = seed >>> 0; const r = Math.random;
+  Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  try { fn(); } finally { Math.random = r; }
+}
+function nearestOpen(cx, cz) {
+  for (let r = 0; r < 8; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+    const x = cx + dx, z = cz + dz;
+    if (x > 0 && z > 0 && x < G - 1 && z < G - 1 && grid[z][x] === 0) return [x, z];
+  }
+  return [MID, MID];
+}
+function matchSpawns(players) { // 女の子は中央ホール、おじさんは向かい合う2つの棟のエレベーターホール
+  const hall = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]];
+  let gi = 0, oi = 0;
+  return players.map(p => {
+    let cx, cz, yaw;
+    if (p.role === 'oji') { const [rx, rz] = RINGS[[0, 3][oi++ % 2]]; [cx, cz] = nearestOpen(rx + 2, rz); yaw = Math.atan2(cx - MID, cz - MID); }
+    else { const [dx, dz] = hall[gi++ % hall.length]; [cx, cz] = nearestOpen(MID + dx, MID + dz); yaw = dx || dz ? Math.atan2(MID - cx, MID - cz) : 0; }
+    return { x: (cx + .5) * S, z: (cz + .5) * S, yaw };
+  });
+}
+function startMatch(m) {
+  const players = Array.isArray(m.players) ? m.players : [], me = players.find(p => p.id === match.myId);
+  if (!me) return;
+  match.lobby = players; match.role = me.role; match.spd = me.spd;
+  withSeed(m.seed >>> 0, genMaze);
+  clearOjis(); clearItems(); removeActors(); marks.clear();
+  hs = null; inv.smoke = inv.trap = inv.stun = inv.key = inv.radio = 0; speedStacks = 0; smokeUntil = 0; safeUntil = 0;
+  player.hidden = null; locker.visible = false; player.stamina = 1; player.pitch = 0;
+  match.dead = false; match.caught = new Set(); match.ended = false;
+  const sp = matchSpawns(players);
+  let gi = 0;
+  players.forEach((p, i) => {
+    const col = GIRL_COLORS[(p.role === 'oji' ? 0 : gi++) % GIRL_COLORS.length];
+    if (p.id === match.myId) { player.x = sp[i].x; player.z = sp[i].z; player.yaw = sp[i].yaw; }
+    else addActor(p, sp[i], col);
+  });
+  match.states = new Map(players.map((p, i) => [p.id, { x: sp[i].x, z: sp[i].z, yaw: sp[i].yaw, f: 0, h: -1 }]));
+  mapUnlocked = true; updateMapLock();
+  gameT = 0; elapsed = 0; match.t0 = performance.now() / 1000 + MATCH_COUNT; match.t = -MATCH_COUNT; match.started = true;
+  clearInterval(match.timer); match.timer = setInterval(netTick, 1000 / NET_HZ);
+  document.body.classList.add('match'); $('matchHud').hidden = false; $('roomResult').hidden = true;
+  camera.position.set(player.x, eyeH(), player.z); camera.rotation.set(0, player.yaw, 0);
+  play();
+}
+function endLocalMatch() {
+  clearInterval(match.timer); match.started = false; removeActors(); marks.clear();
+  document.body.classList.remove('match');
+  if ($('matchHud')) $('matchHud').hidden = true;
+  player.hidden = null; if (locker) locker.visible = false; match.dead = false;
+  $('notice').style.opacity = 0; $('warn').style.opacity = 0;
+}
+function endMatch(m) {
+  endLocalMatch();
+  showPanel('room'); showLobby(); roomMsg('');
+  const r = $('roomResult'); r.hidden = false; r.textContent = m.win === 'oji' ? mt('winOji') : mt('winGirl');
+  renderLobby();
+  thud(0.8, 50);
+}
+
+// ----- ほかのプレイヤーの体 -----
+function makeGirl(color) {
+  const M = c => new THREE.MeshLambertMaterial({ color: c });
+  const skin = M(0xf1d2bd), hairM = M(0x2b1d17), dress = M(color), white = M(0xf2f2f2), shoeM = M(0x40302a), eyeM = M(0x111111);
+  const cap = (r, l, mat) => new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 4, 10), mat);
+  const ball = (r, mat) => new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat);
+  const root = new THREE.Group(), body = new THREE.Group(); body.position.y = 0.74; root.add(body);
+  const legs = [], arms = [];
+  for (const s of [-1, 1]) {
+    const hip = new THREE.Group(); hip.position.set(s * 0.07, 0, 0); body.add(hip);
+    const leg = cap(0.05, 0.5, skin); leg.position.y = -0.33; hip.add(leg);
+    const sock = cap(0.053, 0.12, white); sock.position.y = -0.6; hip.add(sock);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.18), shoeM); shoe.position.set(0, -0.71, 0.03); hip.add(shoe);
+    legs.push(hip);
+  }
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.27, 0.32, 16), dress); skirt.position.y = 0.04; body.add(skirt);
+  const torso = cap(0.13, 0.22, dress); torso.position.y = 0.33; body.add(torso);
+  for (const s of [-1, 1]) {
+    const sh = new THREE.Group(); sh.position.set(s * 0.17, 0.43, 0); body.add(sh);
+    const arm = cap(0.035, 0.36, skin); arm.position.y = -0.2; sh.add(arm);
+    arms.push(sh);
+  }
+  const head = ball(0.13, skin); head.position.y = 0.66; body.add(head);
+  const hair = ball(0.14, hairM); hair.position.set(0, 0.69, -0.03); body.add(hair);
+  const bang = ball(0.12, hairM); bang.scale.set(1.05, 0.45, 0.6); bang.position.set(0, 0.76, 0.06); body.add(bang);
+  const tail = ball(0.07, hairM); tail.scale.set(0.8, 1.5, 0.8); tail.position.set(0, 0.6, -0.17); body.add(tail);
+  for (const s of [-1, 1]) { const e = ball(0.018, eyeM); e.position.set(s * 0.045, 0.67, 0.12); body.add(e); }
+  scene.add(root);
+  return { root, legs, arms };
+}
+function poseGirl(a) {
+  const m = a.model, sw = Math.sin(a.phase), mv = a.moving;
+  m.root.position.set(a.x, mv ? Math.abs(sw) * 0.03 : 0, a.z);
+  m.root.rotation.y = a.heading;
+  m.legs.forEach((L, i) => { L.rotation.x = mv ? (i ? -sw : sw) * (a.dash ? 0.8 : 0.5) : 0; });
+  m.arms.forEach((A, i) => { A.rotation.x = mv ? (i ? sw : -sw) * (a.dash ? 0.9 : 0.5) : 0; });
+}
+function nameTag(text, color) { // 頭の上の名前（同じチームだけ）
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d'); g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(text, 128, 32); g.fillStyle = color; g.fillText(text, 128, 32);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+  sp.scale.set(1.0, 0.25, 1); return sp;
+}
+function addActor(p, sp, col) {
+  const girl = p.role !== 'oji';
+  const model = girl ? makeGirl(col) : makeOji();
+  if ((girl ? 'girl' : 'oji') === match.role) { const tag = nameTag(p.name, girl ? '#ffb3cf' : '#ff9a9a'); tag.position.y = girl ? 1.78 : 2.05; model.root.add(tag); }
+  match.actors.set(p.id, { id: p.id, name: p.name, girl, model, x: sp.x, z: sp.z, tx: sp.x, tz: sp.z, tyaw: sp.yaw, heading: sp.yaw + Math.PI,
+    phase: Math.random() * 6, lastStep: 0, moving: false, dash: false, alive: true, hid: -1, mode: 'wander', stunUntil: 0, catchAt: -9 });
+}
+function removeActor(id) { const a = match.actors.get(id); if (a) { scene.remove(a.model.root); match.actors.delete(id); marks.delete(a); } }
+function removeActors() { for (const id of [...match.actors.keys()]) removeActor(id); }
+function drawMatchDots(g, k) { // マップには同じチームの仲間だけ出す
+  for (const a of match.actors.values()) {
+    if (!a.alive || (a.girl ? 'girl' : 'oji') !== match.role) continue;
+    g.fillStyle = a.girl ? '#ff8fb8' : '#ff4a4a'; g.lineWidth = 2; g.strokeStyle = '#fff';
+    g.beginPath(); g.arc(a.x * k, a.z * k, 8, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+}
+function openDoor() { // おじさん役：目の前のドアを開ける
+  if (!nearDoor || match.t < MATCH_OJI_WAIT) return;
+  SFX.click(ac ? ac.currentTime + 0.01 : 0, 0.4); thud(0.4, 140);
+  sendHost({ t: 'open', d: doors.indexOf(nearDoor) });
+}
+
+// ----- 対戦中の毎フレーム -----
+function updateMatch(dt) {
+  const playing = state === 'playing';
+  match.t = mNow(); gameT += dt; // 残り時間は本当の時間で数える（重い端末でずれないように）
+  if (playing) updatePlayer(dt);
+  const k = Math.min(1, dt * 12);
+  let nearOji = Infinity;
+  for (const a of match.actors.values()) {
+    a.x += (a.tx - a.x) * k; a.z += (a.tz - a.z) * k;
+    a.heading += wrapAngle(a.tyaw + Math.PI - a.heading) * k;
+    const visible = a.alive && a.hid < 0;
+    a.model.root.visible = visible;
+    a.mode = a.dash ? 'chase' : 'wander';
+    const dist = Math.hypot(camera.position.x - a.x, camera.position.z - a.z);
+    if (a.moving && visible) {
+      a.phase += dt * (a.dash ? 18 : 10.5);
+      const step = Math.floor(a.phase / Math.PI);
+      if (step !== a.lastStep) {
+        a.lastStep = step;
+        if (match.role === 'girl' && !a.girl) ojiStep(a, dist);                                   // 女の子にはおじさんの足音
+        else if (match.role === 'oji' && a.girl) ojiStep(a, dist, a.dash ? HEAR_DASH : HEAR_WALK); // おじさんには女の子の足音（走ると9m、歩くと2.5m）
+      }
+    }
+    if (a.girl) poseGirl(a); else poseOji(a, gameT, a.moving, a.dash);
+    if (!a.girl && a.alive) nearOji = Math.min(nearOji, dist);
+    // おじさん役：女の子にさわったら「つかまえた」をホストへ
+    if (match.role === 'oji' && a.girl && visible && match.t >= MATCH_OJI_WAIT && dist < CATCH_DIST + 0.2 && a.catchAt < match.t - 1) {
+      a.catchAt = match.t; sendHost({ t: 'catch', g: a.id });
+    }
+  }
+  if (!playing) return;
+  // 上の表示（役・残り時間・逃げている人数）
+  const left = Math.max(0, MATCH_TIME - Math.max(0, match.t));
+  const girls = match.lobby.filter(p => p.role !== 'oji'), alive = girls.filter(p => !match.caught.has(p.id)).length;
+  const role = match.role === 'oji' ? mt('hudOji') : match.dead ? mt('hudDead') : mt('hudGirl');
+  const html = `${esc(role)}　${esc(mt('hudLeft'))} <b>${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}</b>　${esc(mt('hudAlive', { a: alive, n: girls.length }))}`;
+  if ($('matchHud').innerHTML !== html) $('matchHud').innerHTML = html;
+  // カウントダウンとおじさんの待ち時間
+  const nt = $('notice');
+  const ntext = match.t < 0 ? String(Math.ceil(-match.t)) : match.t < 1.2 ? mt('go') : match.t < MATCH_OJI_WAIT ? mt('ojiWait', { s: Math.ceil(MATCH_OJI_WAIT - match.t) }) : '';
+  if (nt.textContent !== ntext && ntext) nt.textContent = ntext;
+  nt.style.opacity = ntext ? 1 : 0;
+  // ドアの案内（女の子＝隠れる、おじさん＝開ける）
+  nearDoor = player.hidden || match.dead ? null : findNearDoor();
+  const pr = $('prompt'), hb = $('hideBtn'), key = isTouch ? '' : 'E: ';
+  if (match.role === 'oji') {
+    const can = nearDoor && match.t >= MATCH_OJI_WAIT;
+    pr.textContent = can ? key + mt('promptOpen') : ''; hb.textContent = mt('openBtn'); hb.hidden = !can;
+  } else {
+    if (player.hidden) { pr.textContent = key + T('promptOut'); hb.textContent = T('out'); }
+    else if (nearDoor) { pr.textContent = key + T('promptIn') + T(nearDoor.win ? 'winYes' : 'winNo'); hb.textContent = T('hide'); }
+    else pr.textContent = '';
+    hb.hidden = !(player.hidden || nearDoor);
+  }
+  pr.style.opacity = pr.textContent ? 1 : 0;
+  // 女の子：おじさんが近いと画面のふちが赤く・心臓の音
+  const near = match.role === 'girl' && !match.dead ? Math.max(0, 1 - nearOji / WARN_DIST) : 0;
+  $('warn').textContent = near > 0 ? T(player.hidden ? 'warnHidden' : 'warnNear') : '';
+  $('warn').style.opacity = near > 0 ? 1 : 0;
+  $('vignette').style.boxShadow = `inset 0 0 ${140 + near * 160}px rgba(120,0,0,${0.35 + near * 0.5})`;
+  beatTimer -= dt;
+  if (near > 0 && beatTimer <= 0) { beatTimer = 0.95 - near * 0.55; thud(0.35 * near, 55); setTimeout(() => thud(0.25 * near, 50), 140); }
+  const stb = $('stamina').firstElementChild;
+  stb.style.width = (player.stamina * 100) + '%';
+  stb.style.background = player.stamina < 0.2 ? '#d23b3b' : '#3fbf7f';
+  const an = areaName(player.x, player.z);
+  if ($('area').textContent !== an) $('area').textContent = an;
+  toastTimer -= dt; $('toast').style.opacity = toastTimer > 0 ? 1 : 0;
+}
+
 // ===== 外から呼ぶ入口 =====
 window.Nigero = {
   open() {
@@ -1511,6 +2093,7 @@ window.Nigero = {
       bindSens();
       document.querySelectorAll('.stepMarkBtn').forEach(el => el.addEventListener('click', () => setStepMark(!stepMarkOn)));
       setStepMark(store.get('nigero.stepMark', '1') !== '0');
+      setupRoomUI();
       $('nameIn').value = store.get('nigero.name', '');
       newGame();
       camera.position.set(player.x, EYE, player.z);
@@ -1534,7 +2117,7 @@ addEventListener('langchange', () => {
   if (inited) { drawItemLabels(); drawBubbles(); }
   Rank.render();
   if ($('area')) $('area').textContent = '';
-  if (inited) updateMapLock();
+  if (inited) { updateMapLock(); roomLang(); }
   setTouchDash(touchDash);
 });
 })();
