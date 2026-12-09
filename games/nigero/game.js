@@ -43,6 +43,13 @@ const HS_TIME = 120, HS_SPEED = 1.25, HS_REWARD = 4, RADIO_EVERY = 3;
 const HS_EVERY = 5, HS_ALL_AT = 21; // 5の倍数人目の追加はハイスペ。21人目の追加で全員ハイスペ、以降もずっとハイスペ
 // 速さ以外は何個でも持てる（12/8 変更）。ただし鍵は2個持っていると落ちてこない
 const KEY_MAX = 2;
+// ===== マップの解禁と足音（12/9 追加） =====
+const MAP_UNLOCK_AT = 10;   // おじさん（通信機のハイスペも数える＝ojis.length）がこの人数になるまでマップを隠す。一度見えたら出しっぱなし
+const STEP_HEAR = 16;       // おじさんの足音が届く距離（m）
+const STEP_VOICES = 6;      // 足音を鳴らすのは近い順にこの人数まで（多いとうるさいので）
+const STEP_QUIET = 0.5;     // マップが見えたあとの足音の音量（倍）
+const MARK_QUIET = 0.7;     // マップが見えたあとの足音マークの大きさ・濃さ（倍）
+const STEP_SHOW = 0.7;      // 足音マークが消えるまでの秒数
 const SMOKE_TIME = 8, TRAP_STUN = 10, GUN_STUN = 5;
 const TRAP_R = S * 1.1 / 2;      // トラップの効果範囲（半径）。直径が通路の幅の1.1倍
 
@@ -54,6 +61,8 @@ let doors = [], doorGroup = null, locker = null, nearDoor = null;
 let items = [], traps = [], itemSpots = [], itemMats = {}, nextItem = ITEM_EVERY;
 const inv = { smoke: 0, trap: 0, stun: 0, key: 0, radio: 0 };
 let hs = null, hsUntil = 0, spawnCount = 0; // ハイスペおじさん・増えたおじさんの数
+let mapUnlocked = false, stepMarkOn = true; // stepMarkOn は store ができたあと（open）で読み込む
+const marks = new Map(); // おじさん → 最後の足音（足音マーク用）
 let speedStacks = 0, smokeUntil = 0, safeUntil = 0, toastTimer = 0, fxTimer = 0;
 const player = { x: 0, z: 0, yaw: 0, pitch: 0, stamina: 1, hidden: null, hideYaw: 0, moving: false, dashing: false };
 // elapsed＝点数になる生存時間（隠れている間は止まる）、gameT＝ゲーム内の時計（止まらない）
@@ -500,7 +509,10 @@ function spawnItem(inPlaza, forceType) {
     && Math.hypot((x + .5) * S - player.x, (z + .5) * S - player.z) > 4);
   if (!pool.length) return;
   const [cx, cz] = pool[Math.random() * pool.length | 0];
-  const type = forceType || pickType(), x = (cx + .5) * S, z = (cz + .5) * S;
+  placeItem(forceType || pickType(), cx, cz);
+}
+function placeItem(type, cx, cz) { // マス (cx, cz) の真ん中にギアを置く
+  const x = (cx + .5) * S, z = (cz + .5) * S;
   const sprite = new THREE.Sprite(itemMats[type].sprite); sprite.scale.set(0.6, 0.6, 1); sprite.position.set(x, 1.0, z);
   const ring = new THREE.Mesh(ringGeo, itemMats[type].ring); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.012, z);
   scene.add(sprite, ring);
@@ -557,7 +569,7 @@ function updateItems(dt) {
     } else {
       inv[it.type]++; toast(T('picked', { name: T('item_' + it.type) }));
     }
-    sfx(ITEM_TYPES[it.type].sfx);
+    sfx(ITEM_TYPES[it.type].sfx, pickBus); // 拾ったときの音は 0.85 倍
     scene.remove(it.sprite, it.ring); items.splice(i, 1);
   }
   // 時間がたつと新しく落ちてくる
@@ -738,22 +750,25 @@ function poseOji(st, t, moving, reaching) {
 }
 
 // ===== 音（その場で合成） =====
-let ac = null, master = null;
+let ac = null, master = null, pickBus = null, sfxOut = null;
+const PICK_VOL = 0.85; // ギアを拾ったときの音の大きさ（12/9：本人の希望で 0.85 倍）
+const HUM_VOL = 0.0125; // 蛍光灯のジー音（12/9：本人の希望で 0.025 → 半分）
 function initAudio() {
   if (ac) { ac.resume?.(); return; }
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
     master = ac.createGain(); master.gain.value = 0.7; master.connect(ac.destination);
+    pickBus = ac.createGain(); pickBus.gain.value = PICK_VOL; pickBus.connect(master); sfxOut = master;
     // 蛍光灯のジーという音
     const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 50;
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160;
-    const gn = ac.createGain(); gn.gain.value = 0.025;
+    const gn = ac.createGain(); gn.gain.value = HUM_VOL;
     o.connect(f); f.connect(gn); gn.connect(master); o.start();
   } catch (e) { ac = null; }
 }
 // ===== ギアの効果音（WebAudio で合成） =====
 let noiseBuf = null;
-function nz(t, dur, vol, type, freq, q = 1, f1) { // ノイズ（シャッ・ガシャ）
+function nz(t, dur, vol, type, freq, q = 1, f1, dest = sfxOut) { // ノイズ（シャッ・ガシャ）
   if (!noiseBuf) {
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6 | 0, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -762,19 +777,19 @@ function nz(t, dur, vol, type, freq, q = 1, f1) { // ノイズ（シャッ・ガ
   const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q;
   f.frequency.setValueAtTime(freq, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
   const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur + 0.02);
+  s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + dur + 0.02);
 }
-function tn(t, dur, vol, type, f0, f1) { // 音程のある音（キーン・チャリン）
+function tn(t, dur, vol, type, f0, f1, dest = sfxOut) { // 音程のある音（キーン・チャリン）
   const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
   o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.02);
 }
 function buzz(t, dur, vol) { // ビリッ（ふるえる電気の音）
   const o = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain();
   o.type = 'sawtooth'; o.frequency.value = 95; lfo.type = 'square'; lfo.frequency.value = 37;
   g.gain.value = vol * 0.5; lg.gain.value = vol * 0.5;
-  lfo.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(master);
+  lfo.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(sfxOut);
   o.start(t); lfo.start(t); o.stop(t + dur); lfo.stop(t + dur);
   nz(t, dur, vol * 0.6, 'highpass', 3000);
 }
@@ -790,7 +805,10 @@ const SFX = {
   keyGet(t) { tn(t, 0.45, 0.07, 'triangle', 2637); tn(t, 0.35, 0.04, 'sine', 3951);                          // チャリンッ（小さめ）
               tn(t + 0.09, 0.5, 0.06, 'triangle', 3136); tn(t + 0.09, 0.4, 0.035, 'sine', 4699); },
 };
-function sfx(name) { if (ac && SFX[name]) SFX[name](ac.currentTime + 0.01); }
+function sfx(name, out = master) { // out：出力先（拾ったときは pickBus）
+  if (!ac || !SFX[name]) return;
+  sfxOut = out; try { SFX[name](ac.currentTime + 0.01); } finally { sfxOut = master; }
+}
 function thud(vol, freq = 85) {
   if (!ac || vol <= 0.005) return;
   const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
@@ -861,7 +879,7 @@ function bindInput() {
   $('game').addEventListener('contextmenu', e => e.preventDefault());
   // マップは長押しで拡大（離すと戻る）。PC は M を押している間
   const mapEl = $('map'); let mapTimer = 0;
-  const mapBig = v => { clearTimeout(mapTimer); mapEl.classList.toggle('big', v); };
+  const mapBig = v => { clearTimeout(mapTimer); mapEl.classList.toggle('big', v && mapUnlocked); }; // 解禁前は拡大もできない
   mapEl.addEventListener('pointerdown', e => { e.preventDefault(); mapEl.setPointerCapture(e.pointerId); mapTimer = setTimeout(() => mapBig(true), 250); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => mapEl.addEventListener(n, () => mapBig(false)));
   addEventListener('keydown', e => { if (e.code === 'KeyM' && running && state === 'playing') mapBig(true); });
@@ -889,6 +907,114 @@ function lockPointer() {
 }
 
 // ===== 画面の切り替え =====
+// ===== おじさんの足音（12/9：立体音響。歩くとコツコツ、走るとドン） =====
+// 女の子から見たおじさんの方向。r＝右が＋、f＝前が＋（隠れているときはドアの中の目の位置から）
+function relDir(o) {
+  const dx = o.x - camera.position.x, dz = o.z - camera.position.z, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
+  return { r: dx * c - dz * s, f: -dx * s - dz * c };
+}
+function wallBetween(o) { // 女の子とおじさんの間に壁があるか（壁ごしの足音はこもらせる）
+  const x0 = camera.position.x, z0 = camera.position.z, dx = o.x - x0, dz = o.z - z0, n = Math.ceil(Math.hypot(dx, dz) / 0.4);
+  for (let i = 1; i < n; i++) if (isWall(x0 + dx * i / n, z0 + dz * i / n)) return true;
+  return false;
+}
+function ojiStep(o, dist) { // おじさんが1歩ふみ出すたびに呼ぶ
+  if (dist > STEP_HEAR) return;
+  const run = o.mode === 'chase' || o.mode === 'open'; // 走っている（両手を前に出して追ってくる）
+  const near = 1 - dist / STEP_HEAR;
+  let closer = 0;
+  for (const p of ojis) if (p !== o && Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < dist) closer++;
+  if (closer < STEP_VOICES) footSound(o, run, near * near * (mapUnlocked ? STEP_QUIET : 1));
+  marks.set(o, { t: total, near, run, hs: !!o.hs });
+}
+// 12/9 改：前の版（ノイズを急に鳴らす＋音程が下がるサイン波）は「破裂音」っぽかったので、
+// 床を踏んだときの響き（いくつかの周波数の減衰振動）を、ふわっと立ち上げて作り直した。かかと→つま先の2打＋廊下の残響
+let stepBufs = null, stepVerb = null;
+function makeStepBuf(run) {
+  const sr = ac.sampleRate, len = sr * (run ? 0.4 : 0.28) | 0, buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  // [周波数, 減衰の速さ(秒), 強さ]。歩き＝革靴のかかと（コツ）、走り＝体重がのった低い音（ドン）
+  const modes = run ? [[80, 0.09, 1], [135, 0.07, 0.75], [250, 0.045, 0.4], [560, 0.022, 0.16], [1300, 0.01, 0.06]]
+                    : [[230, 0.03, 0.3], [540, 0.024, 0.5], [1180, 0.018, 0.55], [2300, 0.011, 0.35], [3700, 0.006, 0.15]];
+  const rise = run ? 0.004 : 0.0018, nTau = run ? 0.012 : 0.005, nAmp = run ? 0.12 : 0.18, nK = run ? 0.12 : 0.45;
+  const hit = (t0, amp) => {
+    const i0 = t0 * sr | 0;
+    for (const [f0, tau, a] of modes) {
+      const f = f0 * (0.94 + Math.random() * 0.12), ph = Math.random() * 6.28;
+      for (let i = i0; i < len; i++) { const t = (i - i0) / sr, e = (1 - Math.exp(-t / rise)) * Math.exp(-t / tau); if (e < 1e-4 && t > 0.05) break; d[i] += amp * a * e * Math.sin(6.2832 * f * t + ph); }
+    }
+    let y = 0; // こすれる音（なめらかにしたノイズ）
+    for (let i = i0; i < len; i++) { const t = (i - i0) / sr, e = (1 - Math.exp(-t / 0.002)) * Math.exp(-t / nTau); if (t > 0.08) break; y += nK * ((Math.random() * 2 - 1) - y); d[i] += amp * nAmp * e * y; }
+  };
+  hit(0, 1); hit(run ? 0.045 : 0.07 + Math.random() * 0.02, run ? 0.5 : 0.4); // かかと → つま先
+  let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(d[i]));
+  for (let i = 0; i < len; i++) d[i] *= 0.9 / pk;
+  return buf;
+}
+function initSteps() {
+  stepBufs = { walk: [0, 1, 2, 3].map(() => makeStepBuf(false)), run: [0, 1, 2, 3].map(() => makeStepBuf(true)) };
+  // 廊下の残響（減衰するノイズのインパルス応答）
+  const sr = ac.sampleRate, len = sr * 0.7 | 0, ir = ac.createBuffer(2, len, sr);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < len; i++) { y += 0.3 * ((Math.random() * 2 - 1) - y); d[i] = y * Math.exp(-i / sr / 0.16); } }
+  const cv = ac.createConvolver(); cv.buffer = ir;
+  const wet = ac.createGain(); wet.gain.value = 0.35; cv.connect(wet); wet.connect(master);
+  stepVerb = cv;
+}
+function footSound(o, run, vol) {
+  if (!ac || vol <= 0.005) return;
+  if (!stepBufs) initSteps();
+  const t = ac.currentTime + 0.005, { r, f } = relDir(o), d = Math.hypot(r, f) || 1;
+  // 方向だけを HRTF で付ける（距離での大きさは vol で決める）。聞く人は原点で -Z を向いている
+  const p = ac.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'linear'; p.rolloffFactor = 0;
+  const x = r / d, z = -f / d;
+  if (p.positionX) { p.positionX.value = x; p.positionY.value = 0; p.positionZ.value = z; } else p.setPosition(x, 0, z);
+  p.connect(master);
+  const src = ac.createBufferSource(), list = run ? stepBufs.run : stepBufs.walk;
+  src.buffer = list[Math.random() * list.length | 0];
+  src.playbackRate.value = (o.hs ? 0.82 : 1) * (0.94 + Math.random() * 0.12); // ハイスペは低く重い
+  const g = ac.createGain(); g.gain.value = vol * (run ? 0.9 : 0.6);
+  src.connect(g);
+  let out = g;
+  if (wallBetween(o)) { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600; g.connect(lp); out = lp; } // 壁ごしはこもる
+  out.connect(p);
+  const send = ac.createGain(); send.gain.value = 0.5; out.connect(send); send.connect(stepVerb); // 残響は方向なし
+  src.start(t);
+}
+// ===== 足音マーク（12/9：荒野行動のように、画面の真ん中をかこむ円に足音の方向を出す） =====
+function footPrint(g, x, y, s) { // 上（外側）を向いた靴あと
+  g.beginPath(); g.ellipse(x, y - s * 0.25, s * 0.3, s * 0.5, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.ellipse(x, y + s * 0.58, s * 0.23, s * 0.25, 0, 0, Math.PI * 2); g.fill();
+}
+function drawMarks() {
+  const cv = $('steps'), g = cv.getContext('2d');
+  const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth * dpr | 0, H = cv.clientHeight * dpr | 0;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  g.clearRect(0, 0, W, H);
+  if (!stepMarkOn || state !== 'playing') return;
+  const m0 = Math.min(W, H), R = m0 * 0.3, cx = W / 2, cy = H / 2, k = mapUnlocked ? MARK_QUIET : 1;
+  g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 5 * dpr;
+  for (const [o, m] of marks) {
+    const age = total - m.t;
+    if (age > STEP_SHOW || !ojis.includes(o)) { marks.delete(o); continue; }
+    const { r, f } = relDir(o), a = Math.atan2(r, f); // 0＝前（円の上）、右回りに＋
+    const s = m0 * 0.028 * (0.6 + 0.6 * m.near) * k;
+    g.save(); g.translate(cx + Math.sin(a) * R, cy - Math.cos(a) * R); g.rotate(a);
+    g.globalAlpha = (1 - age / STEP_SHOW) * (0.35 + 0.65 * m.near) * k;
+    g.fillStyle = m.hs ? '#c77dff' : m.run ? '#ff5a5a' : '#f2f2f2';
+    footPrint(g, -s * 0.5, s * 0.35, s); footPrint(g, s * 0.5, -s * 0.45, s);
+    g.restore();
+  }
+}
+function setStepMark(v) {
+  stepMarkOn = v; store.set('nigero.stepMark', v ? '1' : '0');
+  document.querySelectorAll('.stepMarkBtn').forEach(el => { el.textContent = v ? 'ON' : 'OFF'; el.classList.toggle('on', v); el.setAttribute('aria-pressed', v); });
+}
+// ===== マップの解禁（12/9） =====
+function updateMapLock() {
+  $('map').hidden = !mapUnlocked;
+  const el = $('mapLock'); el.hidden = mapUnlocked;
+  const txt = `🔒 ${T('mapLockLbl')} ${Math.min(ojis.length, MAP_UNLOCK_AT)}/${MAP_UNLOCK_AT}`;
+  if (el.textContent !== txt) el.textContent = txt;
+}
 const panels = { title: 'pTitle', pause: 'pPause', over: 'pOver', ad: 'pAd', help: 'pHelp' };
 function showPanel(name) { $('map')?.classList.remove('big');
   state = name;
@@ -950,7 +1076,9 @@ function newGame() {
   $('notice').textContent = T('notice'); inv.smoke = inv.trap = inv.stun = inv.key = inv.radio = 0; hs = null; hsUntil = 0; spawnCount = 0; speedStacks = 0; smokeUntil = 0; safeUntil = 0; toastTimer = 0;
   nextItem = ITEM_EVERY;
   spawnItem(true); for (let i = 0; i < 5; i++) spawnItem(false);
-  spawnItem(false, 'radio'); // 通信機は開始時に1つ
+  // 通信機は開始時に1つ、女の子の目の前（向いている方の隣のマス、約2.6m 先）に落とす（12/9）
+  if (face) placeItem('radio', c + face[0], c + face[1]); else spawnItem(false, 'radio');
+  mapUnlocked = false; marks.clear(); updateMapLock();
 }
 function gameOver(reason) {
   showPanel('over');
@@ -1183,6 +1311,9 @@ function updateOjis(dt) {
   noticeTimer -= dt;
   $('notice').style.opacity = noticeTimer > 0 ? 1 : 0;
   $('ojiCount').textContent = ojis.length;
+  // おじさんが10人（通信機のおじさんも数える）になったらマップが見える
+  if (!mapUnlocked && ojis.length >= MAP_UNLOCK_AT) { mapUnlocked = true; $('notice').textContent = T('mapOpen'); noticeTimer = 4; sfx('radioGet', pickBus); } // マップ解禁の音も 0.85 倍（12/9 本人）
+  updateMapLock();
 }
 // おじさんから女の子まで、壁にさえぎられずに見通せるか
 function canSee(o) {
@@ -1257,7 +1388,7 @@ function updateOji(o, dt, prev, pcx, pcz, noise) {
   if (moving) {
     o.phase += dt * speed * 2.6;
     const step = Math.floor(o.phase / Math.PI); // 足音（近いほど大きい）
-    if (step !== o.lastStep) { o.lastStep = step; thud(Math.max(0, 1 - dist / 16) * 0.5, 75); }
+    if (step !== o.lastStep) { o.lastStep = step; ojiStep(o, dist); }
   }
   // 追いかけている間だけ、ときどき「まってぇ…」
   o.talk -= dt;
@@ -1359,6 +1490,7 @@ function loop() {
   }
   updateLamps(dt, total);
   drawMap();
+  drawMarks();
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
@@ -1377,6 +1509,8 @@ window.Nigero = {
       // 一時停止 →「操作方法・ギアの説明」で開く画面に、タイトルと同じ説明を入れる
       $('helpGuide').appendChild($('guide').cloneNode(true)).removeAttribute('id');
       bindSens();
+      document.querySelectorAll('.stepMarkBtn').forEach(el => el.addEventListener('click', () => setStepMark(!stepMarkOn)));
+      setStepMark(store.get('nigero.stepMark', '1') !== '0');
       $('nameIn').value = store.get('nigero.name', '');
       newGame();
       camera.position.set(player.x, EYE, player.z);
@@ -1400,6 +1534,7 @@ addEventListener('langchange', () => {
   if (inited) { drawItemLabels(); drawBubbles(); }
   Rank.render();
   if ($('area')) $('area').textContent = '';
+  if (inited) updateMapLock();
   setTouchDash(touchDash);
 });
 })();

@@ -157,6 +157,12 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
 #adScreen{min-height:220px;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #adCount{font-size:13px;color:var(--sub)}
 @media (max-width:760px),(max-height:500px){#map{width:130px;height:130px}}
+#steps{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#mapLock{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));padding:6px 12px;border:2px solid rgba(233,241,255,.3);border-radius:8px;background:rgba(0,0,0,.55);color:#cfd3d8;font-size:14px;pointer-events:none}
+.stepRow{display:flex;align-items:center;gap:10px}
+.stepRow small{display:block;color:#8d8f91;font-size:12px;line-height:1.4}
+.stepMarkBtn{margin-left:auto;flex:none;min-width:64px;height:34px;border-radius:17px;border:1px solid #666;background:#1a1b1d;color:#8d8f91;font-weight:bold;cursor:pointer}
+.stepMarkBtn.on{background:#d23b3b;border-color:#d23b3b;color:#fff}
 #map{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #map.big{width:min(88vmin,620px);height:min(88vmin,620px);top:50%;right:auto;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.85);z-index:20}
 </style>
@@ -220,7 +226,9 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
 <!-- ===================== Hide and Chase（旧名：にげろ！。フォルダ名・#nigero・保存データの名前はそのまま） ===================== -->
 <div id="game" hidden>
   <canvas id="view"></canvas>
+  <canvas id="steps"></canvas>
   <canvas id="map" width="400" height="400"></canvas>
+  <div id="mapLock" hidden></div>
   <div id="hud"><span data-i18n="hudAlive">生存</span> <b id="time">0.0</b> <span data-i18n="sec">秒</span>　<span data-i18n="hudOji">おじさん</span> <b id="ojiCount">1</b> <span data-i18n="hudPpl">人</span><div id="stamina"><i></i></div><div id="area"></div></div>
   <div id="warn"></div>
   <div id="notice" data-i18n="notice">おじさんが増えた…</div>
@@ -257,6 +265,8 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
       <p class="mytag"><span data-i18n="myTag">あなたの番号</span> <b id="myTag">#----</b><br><small data-i18n="myTagNote">名前のうしろに付いて、同じ名前の人と区別されます</small></p>
       <button class="btn red" id="startBtn" data-i18n="start">スタート</button>
       <div class="sensBox"><label><span data-i18n="sensLabel">視点の感度</span> <b class="sensVal">5</b><small>/10</small></label><div class="sensRow"><button class="sensBtn" data-d="-1" aria-label="-">−</button><input type="range" class="sensIn" min="1" max="10" step="1" value="5"><button class="sensBtn" data-d="1" aria-label="+">＋</button></div></div>
+      <div class="sensBox"><div class="stepRow"><div><span data-i18n="stepMarkLabel">足音マーク</span><small data-i18n="stepMarkNote"></small></div><button class="stepMarkBtn" type="button">ON</button></div></div>
+      <p class="iosTip" data-i18n="earTip"></p>
       <p class="iosTip" id="iosTip" hidden data-i18n="iosTip"></p>
       <div class="guide" id="guide">
         <h4 data-i18n="ctrlH">操作</h4>
@@ -282,6 +292,7 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
           <tr><td><i style="background:#a3e635" data-i18n="lbl_radio">信</i></td><td data-i18n="gRadioN">通信機</td><td data-i18n="gRadioD"></td></tr>
         </table>
         <p class="legend" data-i18n="legend">右上のマップ：<span style="color:#ff8fb8">●あなた</span>　<span style="color:#ff5a5a">●おじさん</span>　<span style="color:#7fc4ff">■小窓つきドア</span>　🔊 音が出ます</p>
+        <p class="legend" data-i18n="mapLockNote"></p>
       </div>
       <!-- 広告枠：タイトル画面（スタートボタンより下） -->
       <div class="ad" id="adTitle" data-i18n="adSlot"><b>広告スペース</b>ここに広告が入ります（今は見本の枠です）</div>
@@ -294,6 +305,7 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
       <p data-i18n="pauseP">おじさんも、そこで待っている。</p>
       <button class="btn" id="resumeBtn" data-i18n="resume">つづける</button>
       <div class="sensBox"><label><span data-i18n="sensLabel">視点の感度</span> <b class="sensVal">5</b><small>/10</small></label><div class="sensRow"><button class="sensBtn" data-d="-1" aria-label="-">−</button><input type="range" class="sensIn" min="1" max="10" step="1" value="5"><button class="sensBtn" data-d="1" aria-label="+">＋</button></div></div>
+      <div class="sensBox"><div class="stepRow"><div><span data-i18n="stepMarkLabel">足音マーク</span><small data-i18n="stepMarkNote"></small></div><button class="stepMarkBtn" type="button">ON</button></div></div>
       <button class="btn ghost" id="helpBtn" data-i18n="helpBtn">操作方法・ギアの説明</button>
       <button class="btn ghost" id="quitBtn" data-i18n="quit">やめる</button>
       <!-- 広告枠：一時停止画面 -->
@@ -330,8 +342,8 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
-<script src="i18n.js"></script>
-<script src="games/nigero/game.js"></script>
+<script src="i18n.js?v=20261209d"></script>
+<script src="games/nigero/game.js?v=20261209d"></script>
 <script>
 {
   // ページの切り替え：#nigero ならゲーム、それ以外は一覧

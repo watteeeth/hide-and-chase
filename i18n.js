@@ -195,6 +195,16 @@ const D = {
   wait: ['まってぇ…', 'Waaait…', '기다려…', '等等我…'],
   stunned: ['しびれ中…', 'Stunned…', '마비 중…', '麻痹中…'],
   mapOji: ['お', '!', '아', '叔'],
+  // ===== マップの解禁・足音マーク（12/9） =====
+  mapOpen: ['マップが見えるようになった…', 'The map is now visible…', '지도가 보이게 되었다…', '地图可以看到了…'],
+  mapLockLbl: ['マップ', 'Map', '지도', '地图'],
+  stepMarkLabel: ['足音マーク', 'Footstep marks', '발소리 표시', '脚步声标记'],
+  stepMarkNote: ['音を消していても、足音のした方向が画面に出ます', 'Shows where footsteps come from, even with the sound off', '소리를 꺼도 발소리가 난 방향이 화면에 표시됩니다', '即使关掉声音，也会在画面上显示脚步声的方向'],
+  earTip: ['🎧 イヤホン推奨：おじさんの足音が、どっちから来るか聞こえます', '🎧 Earphones recommended: you can hear which way the footsteps are coming from', '🎧 이어폰 권장: 아저씨 발소리가 어느 쪽에서 오는지 들립니다', '🎧 建议戴耳机：能听出大叔的脚步声从哪个方向来'],
+  mapLockNote: ['マップは、おじさんが10人（通信機のおじさんも数える）になると見えるようになります。足音マーク：<span style="color:#f2f2f2">白＝歩く足音（コツコツ）</span>　<span style="color:#ff5a5a">赤＝走る足音（ドン）</span>　<span style="color:#c77dff">紫＝ハイスペ</span>。マップが見えると、足音は小さくなります',
+    'The map appears once there are 10 old men (the one you call with the radio counts too). Footstep marks: <span style="color:#f2f2f2">white = walking (tap-tap)</span>　<span style="color:#ff5a5a">red = running (thud)</span>　<span style="color:#c77dff">purple = high-spec</span>. Once the map appears, footsteps get quieter',
+    '지도는 아저씨가 10명(통신기로 부른 아저씨도 포함)이 되면 보입니다. 발소리 표시: <span style="color:#f2f2f2">흰색 = 걷는 소리(또각또각)</span>　<span style="color:#ff5a5a">빨강 = 뛰는 소리(쿵)</span>　<span style="color:#c77dff">보라 = 하이스펙</span>. 지도가 보이면 발소리가 작아집니다',
+    '大叔达到10人（用通信机叫来的大叔也算）时，地图才会显示。脚步声标记：<span style="color:#f2f2f2">白色＝走路（嗒嗒）</span>　<span style="color:#ff5a5a">红色＝奔跑（咚）</span>　<span style="color:#c77dff">紫色＝高配大叔</span>。地图显示后，脚步声会变小'],
 };
 
 let lang = 'ja';
