@@ -71,6 +71,11 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:40px 16px}
 .mytag small{color:var(--sub);font-size:12px}
 .rankList .t{font-variant-numeric:tabular-nums;white-space:nowrap}
 
+/* 読み込み中 */
+#gameLoading{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--bg);color:var(--text);text-align:center;padding:20px}
+#gameLoading p{margin:0;font-size:16px}
+#gameLoading .btn{text-decoration:none}
+
 /* ===== ゲーム画面 ===== */
 body.ingame{overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #game{position:fixed;inset:0;background:#000;overflow:hidden}
@@ -367,23 +372,65 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
 <!-- ===================== Golf Duel（上から見た 2D ゴルフ対戦。中身は games/golf/golf.js が作る） ===================== -->
 <div id="golf" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
-<script src="i18n.js?v=20261209f"></script>
-<script src="games/nigero/game.js?v=20261209e"></script>
-<script src="games/golf/core.js?v=20261209i"></script>
-<script src="games/golf/golf.js?v=20261209i"></script>
+<!-- 読み込み中の表示（ゲームの中身は開いたときに読み込む） -->
+<div id="gameLoading" hidden><p id="gameLoadingMsg"></p><button class="btn" id="gameLoadingRetry" hidden data-i18n="loadRetry">もう一度</button> <a class="btn" href="#" data-i18n="backList">一覧へ戻る</a></div>
+
+<script src="i18n.js?v=20261209g"></script>
+<!-- 一覧に出すランキングだけ先に読み込む -->
+<script src="games/nigero/rank.js?v=20261209g"></script>
 <script>
 {
-  // ページの切り替え：#nigero・#golf ならゲーム、それ以外は一覧
-  const home = document.getElementById('home'), game = document.getElementById('game'), golf = document.getElementById('golf');
-  function route() {
-    const h = location.hash, inNigero = h === '#nigero', inGolf = h === '#golf';
-    home.hidden = inNigero || inGolf; game.hidden = !inNigero; golf.hidden = !inGolf;
-    document.body.classList.toggle('ingame', inNigero || inGolf);
-    if (window.Nigero) inNigero ? Nigero.open() : Nigero.close();
-    if (window.Golf) inGolf ? Golf.open() : Golf.close();
-    if (!inNigero && !inGolf) scrollTo(0, 0);
+  // ===== ゲームの一覧（ゲームを足すときは、ここに1行足す） =====
+  // el：ゲーム画面の要素の id　api：ゲームが作る window の名前（open()・close() を持つ）　js：開いたときに順に読み込むファイル
+  const GAMES = {
+    nigero: { el: 'game', api: 'Nigero', js: ['https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js', 'games/nigero/game.js?v=20261209g'] },
+    golf:   { el: 'golf', api: 'Golf',   js: ['games/golf/core.js?v=20261209i', 'games/golf/golf.js?v=20261209i'] },
+  };
+  const home = document.getElementById('home'), loading = document.getElementById('gameLoading');
+  const loadMsg = document.getElementById('gameLoadingMsg'), retry = document.getElementById('gameLoadingRetry');
+  const T = (k) => (window.t ? window.t(k) : k);
+  const scripts = {}; // 読み込んだファイル（同じものは2回読まない）
+  function loadScript(src) {
+    if (!scripts[src]) scripts[src] = new Promise((ok, ng) => {
+      const el = document.createElement('script');
+      el.src = src;
+      el.onload = ok;
+      el.onerror = () => { delete scripts[src]; el.remove(); ng(new Error(src)); };
+      document.body.appendChild(el);
+    });
+    return scripts[src];
   }
+  const ready = {}; // ゲームごとの読み込み
+  function loadGame(id) {
+    if (!ready[id]) ready[id] = GAMES[id].js.reduce((p, src) => p.then(() => loadScript(src)), Promise.resolve())
+      .catch(e => { delete ready[id]; throw e; });
+    return ready[id];
+  }
+  // ページの切り替え：#ゲーム名 ならそのゲーム、それ以外は一覧
+  function route() {
+    const id = location.hash.slice(1), g = GAMES[id] ? id : null;
+    home.hidden = !!g;
+    document.body.classList.toggle('ingame', !!g);
+    for (const k in GAMES) {
+      document.getElementById(GAMES[k].el).hidden = k !== g;
+      const api = window[GAMES[k].api];
+      if (k !== g && api) api.close();
+    }
+    loading.hidden = true; retry.hidden = true;
+    if (!g) { scrollTo(0, 0); return; }
+    const api = window[GAMES[g].api];
+    if (api) { api.open(); return; }
+    loading.hidden = false; loadMsg.textContent = T('loading');
+    loadGame(g).then(() => {
+      if (location.hash.slice(1) !== g) return; // 読み込み中に別の画面へ移った
+      loading.hidden = true;
+      window[GAMES[g].api].open();
+    }, () => {
+      if (location.hash.slice(1) !== g) return;
+      loadMsg.textContent = T('loadFail'); retry.hidden = false;
+    });
+  }
+  retry.addEventListener('click', route);
   addEventListener('hashchange', route);
   route();
 }
