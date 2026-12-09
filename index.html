@@ -209,6 +209,29 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
           <p data-i18n="cardDesc">古いビルの暗い廊下。後ろから、おじさんが追いかけてくる。どこまで逃げきれるか。</p>
           <span class="tag" data-i18n="tag3d">一人称3D</span><span class="tag" data-i18n="tagHorror">ホラー</span><span class="tag" data-i18n="tagMobile">スマホ対応</span>
         </div>
+      <a class="card" href="#golf">
+        <div class="thumb" aria-hidden="true">
+          <!-- 上から見たゴルフ場の絵 -->
+          <svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice">
+            <rect width="320" height="170" fill="#3f8f3a"/>
+            <path d="M-10,150 C60,120 90,60 170,70 S280,40 330,30 L330,75 C280,85 230,115 170,112 S80,170 40,185 L-10,185Z" fill="#62c24f"/>
+            <ellipse cx="270" cy="52" rx="34" ry="24" fill="#7fdc6a"/>
+            <ellipse cx="236" cy="78" rx="13" ry="7" fill="#e8d59b" transform="rotate(-20 236 78)"/>
+            <ellipse cx="135" cy="110" rx="30" ry="14" fill="#2f86d6"/>
+            <g fill="#25602a"><circle cx="20" cy="20" r="14"/><circle cx="48" cy="12" r="12"/><circle cx="78" cy="22" r="13"/><circle cx="300" cy="150" r="14"/><circle cx="270" cy="162" r="12"/><circle cx="240" cy="158" r="11"/></g>
+            <circle cx="276" cy="50" r="3" fill="#111"/>
+            <line x1="276" y1="50" x2="276" y2="20" stroke="#fff" stroke-width="2.5"/>
+            <path d="M276,20 L292,25 L276,30Z" fill="#e8372c"/>
+            <path d="M40,150 Q130,40 205,84" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 6" opacity=".9"/>
+            <circle cx="205" cy="84" r="5" fill="#fff" stroke="#3a7bff" stroke-width="2"/>
+            <circle cx="40" cy="150" r="5" fill="#fff" stroke="#ff5d8f" stroke-width="2"/>
+          </svg>
+        </div>
+        <div class="cbody">
+          <h2>Golf Duel</h2>
+          <p data-i18n="golfDesc">上から見たゴルフで1対1。AI（5段階）か、合言葉で友達と対戦。</p>
+          <span class="tag" data-i18n="tag2d">2D</span><span class="tag" data-i18n="tagVs">対戦</span><span class="tag" data-i18n="tagMobile">スマホ対応</span>
+        </div>
       </a>
     </div>
 
@@ -341,19 +364,25 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
   </div>
 </div>
 
+<!-- ===================== Golf Duel（上から見た 2D ゴルフ対戦。中身は games/golf/golf.js が作る） ===================== -->
+<div id="golf" hidden></div>
+
 <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
-<script src="i18n.js?v=20261209e"></script>
+<script src="i18n.js?v=20261209f"></script>
 <script src="games/nigero/game.js?v=20261209e"></script>
+<script src="games/golf/core.js?v=20261209i"></script>
+<script src="games/golf/golf.js?v=20261209i"></script>
 <script>
 {
-  // ページの切り替え：#nigero ならゲーム、それ以外は一覧
-  const home = document.getElementById('home'), game = document.getElementById('game');
+  // ページの切り替え：#nigero・#golf ならゲーム、それ以外は一覧
+  const home = document.getElementById('home'), game = document.getElementById('game'), golf = document.getElementById('golf');
   function route() {
-    const inGame = location.hash === '#nigero';
-    home.hidden = inGame; game.hidden = !inGame;
-    document.body.classList.toggle('ingame', inGame);
-    if (window.Nigero) inGame ? Nigero.open() : Nigero.close();
-    if (!inGame) scrollTo(0, 0);
+    const h = location.hash, inNigero = h === '#nigero', inGolf = h === '#golf';
+    home.hidden = inNigero || inGolf; game.hidden = !inNigero; golf.hidden = !inGolf;
+    document.body.classList.toggle('ingame', inNigero || inGolf);
+    if (window.Nigero) inNigero ? Nigero.open() : Nigero.close();
+    if (window.Golf) inGolf ? Golf.open() : Golf.close();
+    if (!inNigero && !inGolf) scrollTo(0, 0);
   }
   addEventListener('hashchange', route);
   route();

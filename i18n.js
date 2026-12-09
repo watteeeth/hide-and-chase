@@ -9,6 +9,9 @@ const K = (s) => s.replace('W A S D', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>
 // [日本語, English, 한국어, 中文]
 const D = {
   // ===== 一覧ページ =====
+  golfDesc: ['上から見たゴルフで1対1。AI（5段階）か、合言葉で友達と対戦。', 'One-on-one top-down golf. Play the AI (5 levels) or a friend with a password.', '위에서 보는 1대1 골프. AI(5단계) 또는 암호로 친구와 대전.', '俯视角一对一高尔夫。可与AI（5个等级）或用暗号与朋友对战。'],
+  tag2d: ['2D', '2D', '2D', '2D'],
+  tagVs: ['対戦', 'Versus', '대전', '对战'],
   siteSub: ['ブラウザで遊べる自作ゲーム置き場', 'Homemade games you can play in your browser', '브라우저에서 즐기는 자작 게임 모음', '可在浏览器中游玩的自制游戏合集'],
   cardDesc: ['古いビルの暗い廊下。後ろから、おじさんが追いかけてくる。どこまで逃げきれるか。',
     'A dark hallway in an old building. An old man is chasing you. How long can you last?',
