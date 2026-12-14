@@ -13,6 +13,7 @@ const WALL_H = 2.7;            // 天井の高さ
 const EYE = 1.45;              // 女の子の目の高さ
 const PLAYER_R = 0.28, OJI_R = 0.32;
 const WALK = 4.08, DASH = 7.2;    // 女の子（2026/12/8 に 1.2倍）
+const DASH_DRAIN = 0.14;       // ダッシュ中に1秒で減るスタミナ（満タン＝1）。12/14 に 0.28→0.14：ダッシュできる時間が2倍（約3.6秒→約7.1秒）。回復は 0.13/秒のまま
 const OJI_BASE = 3.5;          // おじさんの初期の速さ（2026/12/8 に 1.4倍）
 const OJI_SEEN = OJI_BASE * 1.5;   // 女の子を見つけて追いかけるとき
 const OJI_SEARCH = OJI_BASE * 1.2; // 見失った直後・物音を聞いたとき（その場所へ向かう）
@@ -1302,7 +1303,7 @@ function updatePlayer(dt) {
   if (len > 1) { f /= len; s /= len; len = 1; }
   const moving = len > 0.12;
   const dashing = (keys.ShiftLeft || keys.ShiftRight || touchDash) && moving && player.stamina > 0.02;
-  player.stamina = Math.max(0, Math.min(1, player.stamina + (dashing ? -0.28 : 0.13) * dt));
+  player.stamina = Math.max(0, Math.min(1, player.stamina + (dashing ? -DASH_DRAIN : 0.13) * dt));
   if (touchDash && player.stamina <= 0.02) setTouchDash(false); // スタミナ切れでOFF
   if (moving) {
     const sp = (dashing ? DASH : WALK) * spdMul() * dt, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
