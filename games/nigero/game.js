@@ -1359,7 +1359,7 @@ function randomCell() { // 通路のマスをランダムに選ぶ
 }
 // おじさんの動き
 //   wander（見回り）… 完全ランダムに歩く（12/14）。曲がり角・分かれ道・切り返しで向きを決めるとき、
-//                      5回に1回（女の子がずっと動かないと3回に1回）は女の子に近づく向きを選ぶ（wanderPick）
+//                      5回に1回（女の子がずっと動かないと3回に1回）は女の子に近づく向きを選ぶ（wanderPick）。ドアの中に隠れている間は選ばない
 //   chase（追跡）   … 女の子が見えている間だけ、まっすぐ追いかける
 //   search（捜索）  … 見失った場所・足音が聞こえた場所へ向かい、着いたら look
 //   look（見回す）  … その場でキョロキョロしてから見回りに戻る
@@ -1446,8 +1446,9 @@ function wanderPick(o, cx, cz, still) {
   const uturn = Math.random() < UTURN_CHANCE;    // 気まぐれな切り返し
   if (o.wdir != null && fwd.length === 1 && fwd[0] === o.wdir && !uturn) return o.wdir; // 一本道はそのまま進む（向きを決める場面ではない）
   // ここからは「曲がる・切り返す」の場面。回数を数えて、5回（動かないと3回）に1回は女の子に近づく向き
-  o.turns = (o.turns || 0) + 1;
-  if (o.turns >= (still ? TOWARD_EVERY_STILL : TOWARD_EVERY)) {
+  // ただし女の子がドアの中に隠れている間は、近づく向きは選ばない（数えもしない）。完全ランダムだけ（12/14 本人）
+  if (!player.hidden) o.turns = (o.turns || 0) + 1;
+  if (!player.hidden && o.turns >= (still ? TOWARD_EVERY_STILL : TOWARD_EVERY)) {
     o.turns = 0;
     const p = girlPrev?.[cz]?.[cx];
     const i = p ? DIR4.findIndex(([dx, dz]) => cx + dx === p[0] && cz + dz === p[1]) : -1;
