@@ -375,7 +375,7 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
 <!-- 読み込み中の表示（ゲームの中身は開いたときに読み込む） -->
 <div id="gameLoading" hidden><p id="gameLoadingMsg"></p><button class="btn" id="gameLoadingRetry" hidden data-i18n="loadRetry">もう一度</button> <a class="btn" href="#" data-i18n="backList">一覧へ戻る</a></div>
 
-<script src="i18n.js?v=20261209g"></script>
+<script src="i18n.js?v=20261214a"></script>
 <!-- 一覧に出すランキングだけ先に読み込む -->
 <script src="games/nigero/rank.js?v=20261209g"></script>
 <script>
@@ -383,7 +383,7 @@ body.touch #inv{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:auto;
   // ===== ゲームの一覧（ゲームを足すときは、ここに1行足す） =====
   // el：ゲーム画面の要素の id　api：ゲームが作る window の名前（open()・close() を持つ）　js：開いたときに順に読み込むファイル
   const GAMES = {
-    nigero: { el: 'game', api: 'Nigero', js: ['https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js', 'games/nigero/game.js?v=20261209g'] },
+    nigero: { el: 'game', api: 'Nigero', js: ['https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js', 'games/nigero/game.js?v=20261214a'] },
     golf:   { el: 'golf', api: 'Golf',   js: ['games/golf/core.js?v=20261209i', 'games/golf/golf.js?v=20261209i'] },
   };
   const home = document.getElementById('home'), loading = document.getElementById('gameLoading');

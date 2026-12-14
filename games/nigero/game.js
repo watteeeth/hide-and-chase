@@ -44,7 +44,13 @@ const HS_EVERY = 5, HS_ALL_AT = 21; // 5の倍数人目の追加はハイスペ�
 // 速さ以外は何個でも持てる（12/8 変更）。ただし鍵は2個持っていると落ちてこない
 const KEY_MAX = 2;
 // ===== マップの解禁と足音（12/9 追加） =====
-const MAP_UNLOCK_AT = 10;   // おじさん（通信機のハイスペも数える＝ojis.length）がこの人数になるまでマップを隠す。一度見えたら出しっぱなし
+const MAP_UNLOCK_AT = 25;   // おじさん（通信機のハイスペも数える＝ojis.length）がこの人数になると、マップのかけらが落ちてくる（12/14 に 10→25）
+const FRAG_COUNT = 8, FRAG_COLS = 4, FRAG_ROWS = 2; // マップのかけら（12/14）：8個。マップを 横4×縦2 に分けた決まった形で、1個拾うとその1枚ぶんが見える
+// おじさんの見回り（12/14）：完全ランダムに歩く。曲がり角・分かれ道・切り返し（Uターン）の「向きを決める」たびに数えて、
+// TOWARD_EVERY 回に1回は女の子に近づく向きを選ぶ。女の子が同じ場所から動かないと TOWARD_EVERY_STILL 回に1回になる
+const TOWARD_EVERY = 5, TOWARD_EVERY_STILL = 3;
+const UTURN_CHANCE = 0.05;  // まっすぐの廊下で、1マスごとに気まぐれに切り返す確率
+const STILL_SEC = 10, STILL_R = S; // この秒数、この距離（1マス）より動かなければ「動いていない」とみなす（ドアの中に隠れている間は除く）
 const STEP_HEAR = 16;       // おじさんの足音が届く距離（m）
 const STEP_VOICES = 6;      // 足音を鳴らすのは近い順にこの人数まで（多いとうるさいので）
 const STEP_QUIET = 0.5;     // マップが見えたあとの足音の音量（倍）
@@ -61,7 +67,9 @@ let doors = [], doorGroup = null, locker = null, nearDoor = null;
 let items = [], traps = [], itemSpots = [], itemMats = {}, nextItem = ITEM_EVERY;
 const inv = { smoke: 0, trap: 0, stun: 0, key: 0, radio: 0 };
 let hs = null, hsUntil = 0, spawnCount = 0; // ハイスペおじさん・増えたおじさんの数
-let mapUnlocked = false, stepMarkOn = true; // stepMarkOn は store ができたあと（open）で読み込む
+let mapUnlocked = false, stepMarkOn = true;
+let frags = [], fragsOut = false, mapRevealed = Array(FRAG_COUNT).fill(false), fragMat = null, fragGeo = null; // マップのかけら（12/14）
+let girlPrev = null, girlCell = '', girlStillAt = { x: 0, z: 0, t: 0 }; // 女の子に近づく向き（女の子のマスからの bfs）と、動いていない時間 // stepMarkOn は store ができたあと（open）で読み込む
 const marks = new Map(); // おじさん → 最後の足音（足音マーク用）
 // ルームマッチ（12/9 追加）の状態。くわしくは下の「ルームマッチ」
 const match = { on: false, started: false, ended: false, host: false, peer: null, conn: null, conns: new Map(), gen: 0, myId: '', code: '',
@@ -254,10 +262,26 @@ function init() {
   trapEdgeMat = new THREE.MeshBasicMaterial({ color: 0xf6a54a, transparent: true, opacity: 0.8, fog: false, depthWrite: false });
   trapAreaGeo = new THREE.CircleGeometry(TRAP_R, 40);
   trapEdgeGeo = new THREE.RingGeometry(TRAP_R - 0.07, TRAP_R, 48);
+  initFragLook();
 
   addEventListener('resize', resize); resize();
   bindInput();
   inited = true;
+}
+// マップのかけらの見た目（12/14）：決まった形の、破れた古い地図の紙。ゆっくり回りながら浮いている
+function initFragLook() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#e8d9a8'; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#7a5a2e'; g.lineWidth = 7;
+  g.beginPath(); g.moveTo(10, 40); g.lineTo(70, 40); g.lineTo(70, 95); g.moveTo(40, 40); g.lineTo(40, 118); g.moveTo(70, 70); g.lineTo(118, 70); g.moveTo(95, 10); g.lineTo(95, 70); g.stroke();
+  g.fillStyle = '#c0392b'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('×', 100, 104);
+  const sh = new THREE.Shape(); // 0〜1 の範囲で、ふちがギザギザの形（UV もこの座標になる）
+  [[0, .08], [.18, 0], [.33, .07], [.52, .02], [.7, .09], [.86, 0], [1, .1], [.93, .3], [1, .5], [.94, .7], [1, .9], [.82, 1], [.64, .93], [.46, 1], [.28, .94], [.1, 1], [0, .85], [.06, .62], [0, .42], [.07, .24]]
+    .forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+  fragGeo = new THREE.ShapeGeometry(sh); fragGeo.translate(-.5, -.5, 0);
+  fragMat = { paper: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide, fog: false }),
+              ring: new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: 0.6, fog: false, side: THREE.DoubleSide }) };
 }
 let ringGeo, trapGeo, trapMat, trapGlow, trapAreaMat, trapEdgeMat, trapAreaGeo, trapEdgeGeo;
 let wallMats, pillarMat, shaftMat, doorMat, frameMat, knobMat, plateMat, glassMat, lampMat, lampMesh = null, bigLamp;
@@ -466,6 +490,7 @@ function toggleHide() {
   // 隠れるところを見ていたおじさんは、そのドアを開けに来る
   for (const o of ojis) if (o.seen) { o.mode = 'open'; o.door = d; o.target = [d.cx, d.cz]; o.path = null; o.repath = 0; }
 }
+const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // 右・左・下・上（番号を 1 ずつ xor すると逆向き）
 function bfs(fx, fz) {
   const dist = Array.from({ length: G }, () => Array(G).fill(-1));
   const prev = Array.from({ length: G }, () => Array(G).fill(null));
@@ -512,6 +537,7 @@ function pickType() {
 function spawnItem(inPlaza, forceType) {
   const pool = itemSpots.filter(([x, z]) => (!inPlaza || zone[z][x] === 1)
     && !items.some(it => it.cx === x && it.cz === z)
+    && !frags.some(f => f.cx === x && f.cz === z)
     && Math.hypot((x + .5) * S - player.x, (z + .5) * S - player.z) > 4);
   if (!pool.length) return;
   const [cx, cz] = pool[Math.random() * pool.length | 0];
@@ -523,6 +549,38 @@ function placeItem(type, cx, cz) { // マス (cx, cz) の真ん中にギアを�
   const ring = new THREE.Mesh(ringGeo, itemMats[type].ring); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.012, z);
   scene.add(sprite, ring);
   items.push({ type, cx, cz, x, z, sprite, ring, t: Math.random() * 6 });
+}
+// ===== マップのかけら（12/14） =====
+function dropFrags() { // ステージのランダムな通路のマスに8個まく（女の子のすぐ近く・ギアと同じマスはさける）
+  fragsOut = true;
+  for (let k = 0; k < FRAG_COUNT; k++) {
+    let cx, cz;
+    for (let tries = 0; tries < 200; tries++) {
+      [cx, cz] = randomCell();
+      if (Math.hypot((cx + .5) * S - player.x, (cz + .5) * S - player.z) > 8 && !items.some(it => it.cx === cx && it.cz === cz) && !frags.some(f => f.cx === cx && f.cz === cz)) break;
+    }
+    const x = (cx + .5) * S, z = (cz + .5) * S;
+    const mesh = new THREE.Mesh(fragGeo, fragMat.paper); mesh.scale.set(0.6, 0.6, 1); mesh.position.set(x, 1.0, z);
+    const ring = new THREE.Mesh(ringGeo, fragMat.ring); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.012, z);
+    scene.add(mesh, ring);
+    frags.push({ k, cx, cz, x, z, mesh, ring, t: Math.random() * 6 });
+  }
+}
+function updateFrags(dt) {
+  for (const f of frags) { f.t += dt; f.mesh.position.y = 1.0 + Math.sin(f.t * 2.4) * 0.12; f.mesh.rotation.y = f.t * 1.2; }
+  if (player.hidden) return;
+  for (let i = frags.length - 1; i >= 0; i--) {
+    const f = frags[i];
+    if (Math.hypot(f.x - player.x, f.z - player.z) > 1.0) continue;
+    scene.remove(f.mesh, f.ring); frags.splice(i, 1);
+    mapRevealed[f.k] = true; mapUnlocked = true;
+    const n = mapRevealed.filter(Boolean).length;
+    toast(T('fragGot', { n, m: FRAG_COUNT })); sfx('radioGet', pickBus);
+  }
+}
+function clearFrags() {
+  frags.forEach(f => scene.remove(f.mesh, f.ring)); frags = [];
+  fragsOut = false; mapRevealed.fill(false);
 }
 function clearItems() {
   items.forEach(it => scene.remove(it.sprite, it.ring)); items = [];
@@ -1019,7 +1077,8 @@ function setStepMark(v) {
 function updateMapLock() {
   $('map').hidden = !mapUnlocked;
   const el = $('mapLock'); el.hidden = mapUnlocked;
-  const txt = `🔒 ${T('mapLockLbl')} ${Math.min(ojis.length, MAP_UNLOCK_AT)}/${MAP_UNLOCK_AT}`;
+  // 25人まで：🔒 マップ n/25 ／ 25人から（かけらを1つも拾っていない間）：🧩 かけら 0/8
+  const txt = fragsOut ? `🧩 ${T('fragLbl')} 0/${FRAG_COUNT}` : `🔒 ${T('mapLockLbl')} ${Math.min(ojis.length, MAP_UNLOCK_AT)}/${MAP_UNLOCK_AT}`;
   if (el.textContent !== txt) el.textContent = txt;
 }
 const panels = { title: 'pTitle', pause: 'pPause', over: 'pOver', ad: 'pAd', help: 'pHelp' };
@@ -1085,7 +1144,8 @@ function newGame() {
   spawnItem(true); for (let i = 0; i < 5; i++) spawnItem(false);
   // 通信機は開始時に1つ、女の子の目の前（向いている方の隣のマス、約2.6m 先）に落とす（12/9）
   if (face) placeItem('radio', c + face[0], c + face[1]); else spawnItem(false, 'radio');
-  mapUnlocked = false; marks.clear(); updateMapLock();
+  mapUnlocked = false; marks.clear(); clearFrags(); updateMapLock();
+  girlPrev = null; girlCell = ''; girlStillAt = { x: player.x, z: player.z, t: 0 };
 }
 function gameOver(reason) {
   showPanel('over');
@@ -1120,7 +1180,7 @@ function continueGame() {
   if (player.hidden) { const d = player.hidden; player.hidden = null; player.x = d.x; player.z = d.z; locker.visible = false; }
   for (const o of ojis) { // 全員を遠くへ、見回りに戻して2秒止める
     placeFar(o, 0.6); o.wakeAt = gameT + 2;
-    o.mode = 'wander'; o.target = null; o.path = null; o.seen = false; o.door = null;
+    o.mode = 'wander'; o.target = null; o.path = null; o.seen = false; o.door = null; o.wnext = null; o.wdir = null;
   }
   player.stamina = 1; safeUntil = gameT + 2; // 持ち物はそのまま
 }
@@ -1160,9 +1220,24 @@ function drawMapBase() {
 }
 function drawMap() {
   const mc = $('map'), g = mc.getContext('2d'), W = mc.width, k = W / (G * S);
-  g.clearRect(0, 0, W, W); g.drawImage(mapBase, 0, 0);
+  g.clearRect(0, 0, W, W);
   const px = player.x * k, pz = player.z * k;
   const ang = Math.atan2(-Math.cos(player.yaw), -Math.sin(player.yaw));
+  // 拾ったかけらの部分（横4×縦2 の決まった区切り）だけを見せる。女の子の矢印はいつも見える
+  const fw = W / FRAG_COLS, fh = W / FRAG_ROWS, all = mapRevealed.every(Boolean);
+  g.save();
+  if (!all) {
+    g.fillStyle = 'rgba(40,36,30,.9)'; g.fillRect(0, 0, W, W);
+    g.strokeStyle = 'rgba(232,217,168,.25)'; g.lineWidth = 1; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 0; i < FRAG_COUNT; i++) if (!mapRevealed[i]) {
+      const rx = (i % FRAG_COLS) * fw, ry = Math.floor(i / FRAG_COLS) * fh;
+      g.strokeRect(rx + .5, ry + .5, fw - 1, fh - 1); g.fillStyle = 'rgba(232,217,168,.3)'; g.fillText('?', rx + fw / 2, ry + fh / 2);
+    }
+    g.beginPath();
+    for (let i = 0; i < FRAG_COUNT; i++) if (mapRevealed[i]) g.rect((i % FRAG_COLS) * fw, Math.floor(i / FRAG_COLS) * fh, fw, fh);
+    g.clip();
+  }
+  g.drawImage(mapBase, 0, 0);
   g.fillStyle = 'rgba(255,143,184,.3)';
   g.beginPath(); g.moveTo(px, pz); g.arc(px, pz, 50, ang - 0.55, ang + 0.55); g.closePath(); g.fill();
   g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -1179,6 +1254,7 @@ function drawMap() {
     g.fillStyle = o.hs ? '#b44dff' : '#ff4a4a'; g.beginPath(); g.arc(ox, oz, o.hs ? 11 : 9, 0, Math.PI * 2); g.fill(); g.stroke();
     g.fillStyle = '#fff'; g.fillText(T('mapOji'), ox, oz + 1);
   }
+  g.restore();
   if (match.started) drawMatchDots(g, k);
   // 女の子（矢印）：向いている方へとがる。いちばん上に描く
   g.save(); g.translate(px, pz); g.rotate(ang);
@@ -1236,13 +1312,19 @@ function updatePlayer(dt) {
 }
 function updateOjis(dt) {
   const pcx = cellOf(player.x), pcz = cellOf(player.z);
+  // 見回りのおじさん用：女の子のマスから1回探しておけば、どのマスからでも「女の子に近づく向き」がわかる（隠れていても使う）
+  if (!girlPrev || girlCell !== pcx + ',' + pcz) { girlCell = pcx + ',' + pcz; girlPrev = bfs(pcx, pcz).prev; }
+  // 女の子が同じ場所（1マス以内）にずっといるか
+  // ドアの中に隠れている間は例外：数えない（5回に1回のまま）。出てきたところから数え直す（12/14 本人）
+  if (player.hidden || Math.hypot(player.x - girlStillAt.x, player.z - girlStillAt.z) > STILL_R) girlStillAt = { x: player.x, z: player.z, t: gameT };
+  const still = gameT - girlStillAt.t >= STILL_SEC;
   // 追いかけ中のおじさん用：女の子の位置から1回だけ探せば、全員の「次のマス」がわかる
   let prev = null;
   repathTimer -= dt;
   if (repathTimer <= 0) { repathTimer = 0.25; if (!player.hidden) prev = bfs(pcx, pcz).prev; }
   // 女の子の足音が届く距離（隠れていると0）
   const noise = (player.hidden || gameT < smokeUntil) ? 0 : player.dashing ? HEAR_DASH : player.moving ? HEAR_WALK : 0;
-  for (const o of ojis) updateOji(o, dt, prev, pcx, pcz, noise);
+  for (const o of ojis) updateOji(o, dt, prev, pcx, pcz, noise, still);
   // 1分ごとに1人増える（隠れていても時間は進む）
   if (gameT >= nextSpawn) {
     nextSpawn += SPAWN_EVERY;
@@ -1260,8 +1342,8 @@ function updateOjis(dt) {
   noticeTimer -= dt;
   $('notice').style.opacity = noticeTimer > 0 ? 1 : 0;
   $('ojiCount').textContent = ojis.length;
-  // おじさんが10人（通信機のおじさんも数える）になったらマップが見える
-  if (!mapUnlocked && ojis.length >= MAP_UNLOCK_AT) { mapUnlocked = true; $('notice').textContent = T('mapOpen'); noticeTimer = 4; sfx('radioGet', pickBus); } // マップ解禁の音も 0.85 倍（12/9 本人）
+  // おじさんが25人（通信機のおじさんも数える）になったら、マップのかけらが8個落ちてくる（12/14）
+  if (!fragsOut && ojis.length >= MAP_UNLOCK_AT) { dropFrags(); $('notice').textContent = T('fragDrop'); noticeTimer = 4; sfx('radioGet', pickBus); } // 音は 0.85 倍（12/9 本人）
   updateMapLock();
 }
 // おじさんから女の子まで、壁にさえぎられずに見通せるか
@@ -1276,12 +1358,13 @@ function randomCell() { // 通路のマスをランダムに選ぶ
   for (;;) { const x = 1 + (Math.random() * (G - 2) | 0), z = 1 + (Math.random() * (G - 2) | 0); if (grid[z][x] === 0) return [x, z]; }
 }
 // おじさんの動き
-//   wander（見回り）… 女の子の場所は知らない。ランダムな場所へ歩いていく
+//   wander（見回り）… 完全ランダムに歩く（12/14）。曲がり角・分かれ道・切り返しで向きを決めるとき、
+//                      5回に1回（女の子がずっと動かないと3回に1回）は女の子に近づく向きを選ぶ（wanderPick）
 //   chase（追跡）   … 女の子が見えている間だけ、まっすぐ追いかける
 //   search（捜索）  … 見失った場所・足音が聞こえた場所へ向かい、着いたら look
 //   look（見回す）  … その場でキョロキョロしてから見回りに戻る
 //   open（開ける）  … 隠れるところを見たドアへ向かう
-function updateOji(o, dt, prev, pcx, pcz, noise) {
+function updateOji(o, dt, prev, pcx, pcz, noise, still) {
   if (o.stunUntil > gameT) { // 行動不能：動けない・見えない・つかまえられない
     o.seen = false; o.model.bubble.visible = false;
     o.model.stun.visible = true;
@@ -1297,8 +1380,9 @@ function updateOji(o, dt, prev, pcx, pcz, noise) {
     if (o.seen) { o.mode = 'chase'; o.last = [pcx, pcz]; o.door = null; }
     else if (o.mode === 'chase') { o.mode = 'search'; o.target = o.last; o.path = null; o.repath = 0; }
     else if (noise && dist < noise && o.mode !== 'open') { o.mode = 'search'; o.target = [pcx, pcz]; o.path = null; o.repath = 0; }
-    if (!o.target && o.mode !== 'look' && o.mode !== 'chase') { o.mode = 'wander'; o.target = randomCell(); o.path = null; o.repath = 0; }
+    if (!o.target && (o.mode === 'search' || o.mode === 'open')) { o.mode = 'wander'; o.path = null; }
   }
+  if (o.mode !== 'wander') { o.wnext = null; o.wdir = null; } // 見回りに戻ったら、今いるマスの真ん中から歩き直す
   const speed = (o.mode === 'chase' ? OJI_SEEN : (o.mode === 'search' || o.mode === 'open') ? OJI_SEARCH : OJI_WANDER) * (o.hs ? HS_SPEED : 1);
   let moving = false;
   if (awake && o.mode !== 'look') {
@@ -1307,6 +1391,13 @@ function updateOji(o, dt, prev, pcx, pcz, noise) {
     if (o.mode === 'chase') {
       if (prev) { const p = prev[ocz]?.[ocx]; o.next = p ? [(p[0] + .5) * S, (p[1] + .5) * S] : null; }
       if ((ocx === pcx && ocz === pcz) || !o.next) { tx = player.x; tz = player.z; } else { [tx, tz] = o.next; }
+    } else if (o.mode === 'wander') {
+      if (!o.wnext) o.wnext = [ocx, ocz];
+      tx = (o.wnext[0] + .5) * S; tz = (o.wnext[1] + .5) * S;
+      if (Math.hypot(tx - o.x, tz - o.z) < 0.12) { // マスの真ん中に着いた → 次に進む向きを決める
+        const [cx, cz] = o.wnext, i = wanderPick(o, cx, cz, still);
+        if (i >= 0) { o.wdir = i; o.wnext = [cx + DIR4[i][0], cz + DIR4[i][1]]; tx = (o.wnext[0] + .5) * S; tz = (o.wnext[1] + .5) * S; }
+      }
     } else {
       o.repath -= dt;
       if (o.repath <= 0 || !o.path) { o.repath = 0.5; o.path = bfs(o.target[0], o.target[1]).prev; }
@@ -1346,6 +1437,26 @@ function updateOji(o, dt, prev, pcx, pcz, noise) {
   else if (o.talk <= 0) { bubble.visible = !bubble.visible; o.talk = bubble.visible ? 1.5 : 2 + Math.random() * 3; }
   poseOji(o, gameT, moving, o.mode === 'chase' || o.mode === 'open');
 }
+// 見回りで次に進む向き（DIR4 の番号）を決める
+function wanderPick(o, cx, cz, still) {
+  const open = [0, 1, 2, 3].filter(i => grid[cz + DIR4[i][1]]?.[cx + DIR4[i][0]] === 0);
+  if (!open.length) return -1;
+  const back = o.wdir == null ? -1 : o.wdir ^ 1; // 来た方向（0⇔1、2⇔3）
+  const fwd = open.filter(i => i !== back);
+  const uturn = Math.random() < UTURN_CHANCE;    // 気まぐれな切り返し
+  if (o.wdir != null && fwd.length === 1 && fwd[0] === o.wdir && !uturn) return o.wdir; // 一本道はそのまま進む（向きを決める場面ではない）
+  // ここからは「曲がる・切り返す」の場面。回数を数えて、5回（動かないと3回）に1回は女の子に近づく向き
+  o.turns = (o.turns || 0) + 1;
+  if (o.turns >= (still ? TOWARD_EVERY_STILL : TOWARD_EVERY)) {
+    o.turns = 0;
+    const p = girlPrev?.[cz]?.[cx];
+    const i = p ? DIR4.findIndex(([dx, dz]) => cx + dx === p[0] && cz + dz === p[1]) : -1;
+    if (i >= 0) return i; // 後ろ向きなら切り返して近づく
+  }
+  if (uturn && open.includes(back)) return back;
+  const pool = fwd.length ? fwd : open; // 行き止まりなら切り返す
+  return pool[Math.random() * pool.length | 0];
+}
 function arrive(o) {
   if (o.mode === 'wander') { o.target = randomCell(); o.path = null; o.repath = 0; return; }
   // 捜索先・ドアの前に着いた（ドアに女の子がいればその前につかまっている）
@@ -1381,6 +1492,7 @@ function loop() {
     updatePlayer(dt);
     updateOjis(dt);
     updateItems(dt);
+    updateFrags(dt);
     const dist = Math.min(...ojis.map(o => Math.hypot(player.x - o.x, player.z - o.z)));
     const near = Math.max(0, 1 - dist / WARN_DIST);
     const seen = ojis.some(o => o.seen);
@@ -1851,7 +1963,7 @@ function startMatch(m) {
     else addActor(p, sp[i], col);
   });
   match.states = new Map(players.map((p, i) => [p.id, { x: sp[i].x, z: sp[i].z, yaw: sp[i].yaw, f: 0, h: -1 }]));
-  mapUnlocked = true; updateMapLock();
+  clearFrags(); mapRevealed.fill(true); mapUnlocked = true; updateMapLock(); // 対戦はマップ全部が見える
   gameT = 0; elapsed = 0; match.t0 = performance.now() / 1000 + MATCH_COUNT; match.t = -MATCH_COUNT; match.started = true;
   clearInterval(match.timer); match.timer = setInterval(netTick, 1000 / NET_HZ);
   document.body.classList.add('match'); $('matchHud').hidden = false; $('roomResult').hidden = true;
