@@ -44,7 +44,8 @@ const HS_EVERY = 5, HS_ALL_AT = 21; // 5の倍数人目の追加はハイスペ�
 // 速さ以外は何個でも持てる（12/8 変更）。ただし鍵は2個持っていると落ちてこない
 const KEY_MAX = 2;
 // ===== マップの解禁と足音（12/9 追加） =====
-const MAP_UNLOCK_AT = 25;   // おじさん（通信機のハイスペも数える＝ojis.length）がこの人数になると、マップのかけらが落ちてくる（12/14 に 10→25）
+const OJI_START = 5;         // 開始時のおじさんの人数（12/14 に 1→5）
+const FRAG_EVERY = 60;      // マップのかけらは、最初から1分ごとに1つずつ、ステージのどこか（全エリアのランダムな通路）に落ちる（12/14）
 const FRAG_COUNT = 8, FRAG_COLS = 4, FRAG_ROWS = 2; // マップのかけら（12/14）：8個。マップを 横4×縦2 に分けた決まった形で、1個拾うとその1枚ぶんが見える
 // おじさんの見回り（12/14）：完全ランダムに歩く。曲がり角・分かれ道・切り返し（Uターン）の「向きを決める」たびに数えて、
 // TOWARD_EVERY 回に1回は女の子に近づく向きを選ぶ。女の子が同じ場所から動かないと TOWARD_EVERY_STILL 回に1回になる
@@ -68,7 +69,7 @@ let items = [], traps = [], itemSpots = [], itemMats = {}, nextItem = ITEM_EVERY
 const inv = { smoke: 0, trap: 0, stun: 0, key: 0, radio: 0 };
 let hs = null, hsUntil = 0, spawnCount = 0; // ハイスペおじさん・増えたおじさんの数
 let mapUnlocked = false, stepMarkOn = true;
-let frags = [], fragsOut = false, mapRevealed = Array(FRAG_COUNT).fill(false), fragMat = null, fragGeo = null; // マップのかけら（12/14）
+let frags = [], fragsOut = 0, nextFrag = FRAG_EVERY, mapRevealed = Array(FRAG_COUNT).fill(false), fragMat = null, fragGeo = null; // マップのかけら（12/14）
 let girlPrev = null, girlCell = '', girlStillAt = { x: 0, z: 0, t: 0 }; // 女の子に近づく向き（女の子のマスからの bfs）と、動いていない時間 // stepMarkOn は store ができたあと（open）で読み込む
 const marks = new Map(); // おじさん → 最後の足音（足音マーク用）
 // ルームマッチ（12/9 追加）の状態。くわしくは下の「ルームマッチ」
@@ -551,9 +552,11 @@ function placeItem(type, cx, cz) { // マス (cx, cz) の真ん中にギアを�
   items.push({ type, cx, cz, x, z, sprite, ring, t: Math.random() * 6 });
 }
 // ===== マップのかけら（12/14） =====
-function dropFrags() { // ステージのランダムな通路のマスに8個まく（女の子のすぐ近く・ギアと同じマスはさける）
-  fragsOut = true;
-  for (let k = 0; k < FRAG_COUNT; k++) {
+function dropFrag() { // まだ落ちていないかけらを1つ選び、ステージ全体のランダムな通路のマスに落とす（女の子のすぐ近く・ギアと同じマスはさける）
+  const left = [...Array(FRAG_COUNT).keys()].filter(k => !mapRevealed[k] && !frags.some(f => f.k === k));
+  if (!left.length) return;
+  fragsOut++;
+  { const k = left[Math.random() * left.length | 0];
     let cx, cz;
     for (let tries = 0; tries < 200; tries++) {
       [cx, cz] = randomCell();
@@ -580,7 +583,7 @@ function updateFrags(dt) {
 }
 function clearFrags() {
   frags.forEach(f => scene.remove(f.mesh, f.ring)); frags = [];
-  fragsOut = false; mapRevealed.fill(false);
+  fragsOut = 0; nextFrag = FRAG_EVERY; mapRevealed.fill(false);
 }
 function clearItems() {
   items.forEach(it => scene.remove(it.sprite, it.ring)); items = [];
@@ -1078,7 +1081,7 @@ function updateMapLock() {
   $('map').hidden = !mapUnlocked;
   const el = $('mapLock'); el.hidden = mapUnlocked;
   // 25人まで：🔒 マップ n/25 ／ 25人から（かけらを1つも拾っていない間）：🧩 かけら 0/8
-  const txt = fragsOut ? `🧩 ${T('fragLbl')} 0/${FRAG_COUNT}` : `🔒 ${T('mapLockLbl')} ${Math.min(ojis.length, MAP_UNLOCK_AT)}/${MAP_UNLOCK_AT}`;
+  const txt = `🧩 ${T('fragLbl')} 0/${FRAG_COUNT}`; // かけらを1つ拾うとマップが出る
   if (el.textContent !== txt) el.textContent = txt;
 }
 const panels = { title: 'pTitle', pause: 'pPause', over: 'pOver', ad: 'pAd', help: 'pHelp' };
@@ -1135,7 +1138,7 @@ function newGame() {
   player.hidden = null; locker.visible = false;
   elapsed = 0; gameT = 0; contUsed = false;
   clearOjis();
-  addOji(1, OJI_DELAY);
+  addOji(1, OJI_DELAY); for (let i = 1; i < OJI_START; i++) addOji(0.6, OJI_DELAY); // 5人から始める（1人目はいちばん遠く、ほかは遠めのどこか）
   nextSpawn = SPAWN_EVERY; repathTimer = 0; noticeTimer = 0;
   // 強化ギア：持ち物をリセットし、最初は中央ホールに1つ＋ほかの広い場所に3つ
   clearItems();
@@ -1342,8 +1345,8 @@ function updateOjis(dt) {
   noticeTimer -= dt;
   $('notice').style.opacity = noticeTimer > 0 ? 1 : 0;
   $('ojiCount').textContent = ojis.length;
-  // おじさんが25人（通信機のおじさんも数える）になったら、マップのかけらが8個落ちてくる（12/14）
-  if (!fragsOut && ojis.length >= MAP_UNLOCK_AT) { dropFrags(); $('notice').textContent = T('fragDrop'); noticeTimer = 4; sfx('radioGet', pickBus); } // 音は 0.85 倍（12/9 本人）
+  // マップのかけら：最初から1分ごとに1つ落ちてくる（12/14）
+  if (gameT >= nextFrag) { nextFrag += FRAG_EVERY; if (fragsOut < FRAG_COUNT) { dropFrag(); sfx('radioGet', pickBus); setTimeout(() => toast(T('fragDrop')), 3000); } } // 1分ごとに1つ。音は 0.85 倍（12/9 本人）
   updateMapLock();
 }
 // おじさんから女の子まで、壁にさえぎられずに見通せるか

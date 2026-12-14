@@ -206,15 +206,15 @@ const D = {
   mapOpen: ['マップが見えるようになった…', 'The map is now visible…', '지도가 보이게 되었다…', '地图可以看到了…'],
   mapLockLbl: ['マップ', 'Map', '지도', '地图'],
   fragLbl: ['かけら', 'Pieces', '조각', '碎片'],
-  fragDrop: ['マップのかけらが8個、どこかに落ちた…', '8 map pieces fell somewhere…', '지도 조각 8개가 어딘가에 떨어졌다…', '8块地图碎片掉在了某处…'],
+  fragDrop: ['マップのかけらが1つ、どこかに落ちた…', 'A map piece fell somewhere…', '지도 조각 하나가 어딘가에 떨어졌다…', '一块地图碎片掉在了某处…'],
   fragGot: ['マップのかけら {n}/{m}', 'Map piece {n}/{m}', '지도 조각 {n}/{m}', '地图碎片 {n}/{m}'],
   stepMarkLabel: ['足音マーク', 'Footstep marks', '발소리 표시', '脚步声标记'],
   stepMarkNote: ['音を消していても、足音のした方向が画面に出ます', 'Shows where footsteps come from, even with the sound off', '소리를 꺼도 발소리가 난 방향이 화면에 표시됩니다', '即使关掉声音，也会在画面上显示脚步声的方向'],
   earTip: ['🎧 イヤホン推奨：おじさんの足音が、どっちから来るか聞こえます', '🎧 Earphones recommended: you can hear which way the footsteps are coming from', '🎧 이어폰 권장: 아저씨 발소리가 어느 쪽에서 오는지 들립니다', '🎧 建议戴耳机：能听出大叔的脚步声从哪个方向来'],
-  mapLockNote: ['マップは最初は見えません。おじさんが25人（通信機のおじさんも数える）になると、マップのかけらが8個どこかに落ちてきます。1個拾うごとに、マップの1/8が見えるようになります。足音マーク：<span style="color:#f2f2f2">白＝歩く足音（コツコツ）</span>　<span style="color:#ff5a5a">赤＝走る足音（ドン）</span>　<span style="color:#c77dff">紫＝ハイスペ</span>。マップが見えると、足音は小さくなります',
-    'The map is hidden at first. When there are 25 old men (the one you call with the radio counts too), 8 map pieces fall somewhere. Each piece you pick up reveals 1/8 of the map. Footstep marks: <span style="color:#f2f2f2">white = walking (tap-tap)</span>　<span style="color:#ff5a5a">red = running (thud)</span>　<span style="color:#c77dff">purple = high-spec</span>. Once the map appears, footsteps get quieter',
-    '지도는 처음에는 보이지 않습니다. 아저씨가 25명(통신기로 부른 아저씨도 포함)이 되면 지도 조각 8개가 어딘가에 떨어집니다. 하나 주울 때마다 지도의 1/8이 보입니다. 발소리 표시: <span style="color:#f2f2f2">흰색 = 걷는 소리(또각또각)</span>　<span style="color:#ff5a5a">빨강 = 뛰는 소리(쿵)</span>　<span style="color:#c77dff">보라 = 하이스펙</span>. 지도가 보이면 발소리가 작아집니다',
-    '地图一开始是看不到的。大叔达到25人（用通信机叫来的大叔也算）时，8块地图碎片会掉在某处。每捡到1块，就能看到地图的1/8。脚步声标记：<span style="color:#f2f2f2">白色＝走路（嗒嗒）</span>　<span style="color:#ff5a5a">红色＝奔跑（咚）</span>　<span style="color:#c77dff">紫色＝高配大叔</span>。地图显示后，脚步声会变小'],
+  mapLockNote: ['マップは最初は見えません。マップのかけら（全部で8個）が、1分ごとに1つずつステージのどこかに落ちてきます。1個拾うごとに、マップの1/8が見えるようになります。足音マーク：<span style="color:#f2f2f2">白＝歩く足音（コツコツ）</span>　<span style="color:#ff5a5a">赤＝走る足音（ドン）</span>　<span style="color:#c77dff">紫＝ハイスペ</span>。マップが見えると、足音は小さくなります',
+    'The map is hidden at first. Every minute, one map piece (8 in all) falls somewhere in the building. Each piece you pick up reveals 1/8 of the map. Footstep marks: <span style="color:#f2f2f2">white = walking (tap-tap)</span>　<span style="color:#ff5a5a">red = running (thud)</span>　<span style="color:#c77dff">purple = high-spec</span>. Once the map appears, footsteps get quieter',
+    '지도는 처음에는 보이지 않습니다. 1분마다 지도 조각(모두 8개)이 하나씩 어딘가에 떨어집니다. 하나 주울 때마다 지도의 1/8이 보입니다. 발소리 표시: <span style="color:#f2f2f2">흰색 = 걷는 소리(또각또각)</span>　<span style="color:#ff5a5a">빨강 = 뛰는 소리(쿵)</span>　<span style="color:#c77dff">보라 = 하이스펙</span>. 지도가 보이면 발소리가 작아집니다',
+    '地图一开始是看不到的。每过1分钟，就会有1块地图碎片（共8块）掉在某处。每捡到1块，就能看到地图的1/8。脚步声标记：<span style="color:#f2f2f2">白色＝走路（嗒嗒）</span>　<span style="color:#ff5a5a">红色＝奔跑（咚）</span>　<span style="color:#c77dff">紫色＝高配大叔</span>。地图显示后，脚步声会变小'],
 };
 
 let lang = 'ja';
