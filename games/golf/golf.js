@@ -28,9 +28,10 @@ const D = {
   enter: ['部屋に入る', 'Enter room', '방 입장', '进入房间'],
   local: ['この端末でみんなで', 'Same device', '이 기기로 함께', '本机多人'],
   localNote: ['1台を交代で使って遊びます', 'Take turns on one device', '한 기기를 번갈아 사용', '轮流使用一台设备'],
+  hit: ['打つ', 'Hit', '치기', '击球'],
   start: ['スタート', 'Start', '시작', '开始'],
   howTo: ['遊び方', 'How to play', '플레이 방법', '玩法'],
-  how1: ['画面のどこかを押して、打ちたい方向と<b>反対</b>に引っぱって離すと打てます（パチンコと同じ）。引く長さが強さ。丸い印が落ちる場所の目安（風は入っていません）', 'Press anywhere, pull <b>away</b> from where you want to hit, and let go (like a slingshot). Longer pull = more power', '아무 곳이나 누르고 치고 싶은 방향의 <b>반대</b>로 당겼다 놓으면 칩니다(새총처럼). 길게 당길수록 강하게', '按住屏幕任意处，向想打方向的<b>反方向</b>拉再松开即可击球（像弹弓一样）。拉得越长力量越大'],
+  how1: ['画面のどこかを押して、打ちたい方向と<b>反対</b>に引っぱってねらいます（パチンコと同じ）。引く長さが強さ。離してもまだ打たないので、曲げやクラブを直したり、引っぱり直したりして、<b>「打つ」</b>を押します。丸い印が落ちる場所の目安（風は入っていません）', 'Press anywhere, pull <b>away</b> from where you want to hit, like a slingshot, to aim. Longer pull = more power. Letting go does not hit yet: adjust the curve or club, or pull again, then press <b>Hit</b>. The ring shows roughly where it lands (wind not included)', '아무 곳이나 누르고 치고 싶은 방향의 <b>반대</b>로 당겨서 겨냥합니다(새총처럼). 길게 당길수록 강하게. 손을 떼도 아직 치지 않으니 휘기나 클럽을 바꾸거나 다시 당긴 뒤 <b>치기</b>를 누르세요', '按住屏幕任意处，向想打方向的<b>反方向</b>拉来瞄准（像弹弓一样）。拉得越长力量越大。松手后还不会击球，可以调整弧线、球杆或重新拉，然后按<b>击球</b>'],
   how2: ['クラブ：ウッド＝遠くへ　アイアン＝ねらって　パター＝転がす（グリーンで）。キー 1・2・3 でも切り替え', 'Clubs: Wood = long, Iron = accurate, Putter = roll (on the green). Keys 1, 2, 3 also switch', '클럽: 우드 = 멀리, 아이언 = 정확하게, 퍼터 = 굴리기(그린에서). 1·2·3 키로도 변경', '球杆：木杆＝远距离，铁杆＝精准，推杆＝滚动（在果岭上）。也可按 1、2、3 切换'],
   how3: ['風に流されます。池・OB は1打罰で打った場所から。バンカーとラフからは飛びにくい', 'Wind pushes the ball. Water or out of bounds = 1 penalty stroke, replay from the same spot. Sand and rough cut your distance', '바람에 밀립니다. 연못·OB는 1벌타 후 친 자리에서. 벙커·러프에서는 덜 날아갑니다', '球会被风吹偏。落水或出界罚1杆，从原处重打。沙坑和长草区打不远'],
   how5: ['グリーンには傾きがあります。流れる<b>矢印の方へ</b>ボールが曲がり、矢印が濃いほど急です。丸い印は平らなときの目安なので、曲がる分だけずらして打ちます。カップまで160mより近いと「傾きを見る」で、坂の向きと勾配を詳しく見られます', 'Greens are sloped. The ball breaks <b>the way the arrows flow</b>; bolder arrows are steeper. The ring assumes a flat green, so aim off to allow for the break. Within 160 m of the cup, tap View slope for a detailed map', '그린에는 경사가 있습니다. 흐르는 <b>화살표 쪽으로</b> 공이 휘고, 진할수록 가파릅니다. 둥근 표시는 평평할 때 기준이니 휘는 만큼 빗겨 치세요. 컵까지 160m 안쪽이면 "경사 보기"로 자세히 볼 수 있습니다', '果岭有坡度。球会<b>向箭头流动的方向</b>弯，箭头越深坡越陡。圆形标记按平地计算，请按弯曲量偏移瞄准。距球洞160米以内可点击“查看坡度”查看详情'],
@@ -136,6 +137,8 @@ const CSS = `
 #gfClubs button{font:inherit;font-size:14px;border:0;border-radius:10px;padding:8px 12px;background:rgba(255,255,255,.85);color:#13261a;cursor:pointer}
 #gfClubs button.on{background:#13261a;color:#fff}
 #gfClubs button:disabled{opacity:.5}
+#gfHit{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));width:min(130px,max(66px,calc(100vw - 260px)));font:inherit;font-size:19px;font-weight:bold;line-height:24px;border:0;border-radius:10px;padding:9px 4px;background:#c74700;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);touch-action:manipulation}
+#gfHit[hidden]{display:none}
 #gfSlopeBtn{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(130px + env(safe-area-inset-bottom));font:inherit;font-size:15px;font-weight:bold;border:0;border-radius:10px;padding:10px 14px;background:#13261a;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #gfSlopeBtn[hidden]{display:none}
 #gfSlope .gfPanel{max-width:420px;padding:14px}
@@ -147,9 +150,10 @@ const CSS = `
 #gfSlope p.note{font-size:14px}
 .gfKey{display:flex;gap:4px;margin:8px 0 0;font-size:13px;text-align:center}
 .gfKey span{flex:1;border-radius:6px;padding:3px 0;color:#13261a;font-weight:bold}
-#gfAim{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));background:rgba(255,255,255,.85);border-radius:10px;padding:6px 10px;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+#gfAim{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(62px + env(safe-area-inset-bottom));background:rgba(255,255,255,.85);border-radius:10px;padding:6px 10px;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
 #gfAim:empty{display:none}
-@media (max-width:560px){#gfAim{bottom:calc(62px + env(safe-area-inset-bottom))}#gfHud{font-size:12.5px}#gfHud b{font-size:15px}}
+@media (max-width:560px){#gfHud{font-size:12.5px}#gfHud b{font-size:15px}}
+@media (max-width:350px){#gfCurve{width:112px}#gfAim{font-size:11.5px}}
 #gfToast{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);background:rgba(19,38,26,.88);color:#fff;font-size:20px;font-weight:bold;padding:10px 22px;border-radius:14px;pointer-events:none;opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
 #gfToast.show{opacity:1}
 .gfOv{position:absolute;inset:0;z-index:8;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:rgba(10,30,18,.55);padding:calc(50px + env(safe-area-inset-top)) 14px calc(30px + env(safe-area-inset-bottom))}
@@ -208,6 +212,7 @@ const HTML = `
   <button data-club="wood" data-g="wood"></button><button data-club="iron" data-g="iron"></button><button data-club="putter" data-g="putter"></button>
 </div>
 <button id="gfSlopeBtn" data-g="slopeBtn" hidden></button>
+<button id="gfHit" data-g="hit" hidden></button>
 <div id="gfAim"></div>
 <div id="gfToast"></div>
 
@@ -302,6 +307,7 @@ function build() {
   const cr = $('gfCurveR');
   cr.addEventListener('input', () => setCurve(Math.abs(+cr.value) < 10 ? 0 : +cr.value / 100)); // 真ん中の近くは「まっすぐ」に吸いつく
   cr.addEventListener('change', () => { paintCurve(); cr.blur(); }); // 矢印キーがねらいの操作に戻るように
+  $('gfHit').addEventListener('click', () => { if (M && M.phase === 'aim' && isMyInput() && !drag) { sfx.unlock(); fire(myShot(M.aim[M.turn])); } });
   $('gfSlopeBtn').addEventListener('click', openSlope);
   $('gfSlopeX').addEventListener('click', closeSlope);
   $('gfSlope').addEventListener('click', (e) => { if (e.target === $('gfSlope')) closeSlope(); });
@@ -311,7 +317,7 @@ function build() {
   cv.addEventListener('pointerdown', onDown);
   addEventListener('pointermove', onMove);
   addEventListener('pointerup', onUp);
-  addEventListener('pointercancel', () => { drag = null; });
+  addEventListener('pointercancel', onUp);
   addEventListener('keydown', onKey);
   addEventListener('resize', () => { resize(); if (slopeV) openSlope(); });
   applyLang();
@@ -349,10 +355,10 @@ function paintMenu() {
 function myRawName() { return $('gfName').value.trim().slice(0, 12); }
 function myName() { return myRawName() || tr('you'); }
 
-function show(id) { closeSlope(); $('gfSlopeBtn').hidden = true; ['gfMenu', 'gfRoom', 'gfEnd'].forEach(x => { $(x).hidden = x !== id; }); }
+function show(id) { closeSlope(); $('gfSlopeBtn').hidden = $('gfHit').hidden = true; ['gfMenu', 'gfRoom', 'gfEnd'].forEach(x => { $(x).hidden = x !== id; }); }
 function showMenu() {
   M = null; show('gfMenu');
-  $('gfHud').hidden = true; $('gfClubs').hidden = true; $('gfCurve').hidden = true; $('gfTurn').textContent = ''; $('gfAim').textContent = '';
+  $('gfHud').hidden = true; $('gfClubs').hidden = true; $('gfCurve').hidden = true; $('gfTurn').textContent = ''; $('gfAim').textContent = ''; $('gfHit').hidden = true;
   menuScene();
 }
 
@@ -410,6 +416,7 @@ function beginTurn() {
   const d = distToCup(p.ball), s = GC.surfAt(M.C, p.ball.x, p.ball.y);
   M.club = s === 'green' || (d < 15 && s !== 'sand' && s !== 'rough') ? 'putter' : d < 135 ? 'iron' : 'wood';
   M.curve = 0;
+  M.aim[M.turn].set = false;
   // ねらいの初期値：カップ（遠いときは道の先のフェアウェイ）の方向、だいたい届く強さ
   const a = M.aim[M.turn], t = GC.target(M.C, p.ball);
   a.ang = Math.atan2(t.y - p.ball.y, t.x - p.ball.x);
@@ -627,16 +634,21 @@ function onDown(e) {
   sfx.unlock();
   if (!M) return;
   if (M.phase === 'fly' && anim) { anim.speed = anim.speed > 2 ? 1.25 : 4; return; }
-  if (M.phase !== 'aim' || !isMyInput()) return;
-  drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  if (M.phase !== 'aim' || !isMyInput() || drag) return;
+  const a = M.aim[M.turn];
+  drag = { x: e.clientX, y: e.clientY, id: e.pointerId, ang: a.ang, pow: a.pow };
 }
 function onMove(e) {
-  if (!drag || !M || M.phase !== 'aim') return;
+  if (!drag || !M || M.phase !== 'aim' || e.pointerId !== drag.id) return;
   const dX = drag.x - e.clientX, dY = drag.y - e.clientY; // 引いた向きの反対＝打つ向き
   const len = Math.hypot(dX, dY);
-  if (len < 8) return;
   const full = Math.min(W, Hh) * 0.38;
   const a = M.aim[M.turn];
+  // 押しただけや小さなブレでは変えない。引っぱってから元の所へ戻すと、引っぱる前のねらいに戻る
+  if (len < (drag.moved ? 8 : 16)) {
+    if (drag.moved) { a.ang = drag.ang; a.pow = drag.pow; drag.moved = false; paintAim(); }
+    return;
+  }
   const v = screenVecToWorld(dX, dY);
   a.ang = Math.atan2(v.y, v.x);
   a.pow = Math.min(1, len / full);
@@ -644,13 +656,13 @@ function onMove(e) {
   paintAim();
 }
 const myShot = (a) => ({ club: M.club, ang: a.ang, pow: a.pow, cv: M.club === 'putter' ? 0 : M.curve });
-function onUp() {
-  if (!drag || !M) { drag = null; return; }
+// 離してもまだ打たない。ねらいを残して、「打つ」で打つ（曲げやクラブを後から直せるように）
+function onUp(e) {
+  if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
-  if (M.phase !== 'aim' || !d.moved) return;
-  const a = M.aim[M.turn];
-  if (a.pow < 0.03) return;
-  fire(myShot(a));
+  if (!M || M.phase !== 'aim' || !isMyInput()) return;
+  if (d.moved) M.aim[M.turn].set = true;
+  paintAim();
 }
 function onKey(e) {
   if (!opened || !M) return;
@@ -669,6 +681,7 @@ function onKey(e) {
   else if (k === 'ArrowDown') a.pow = Math.max(0.01, a.pow - step * 0.01);
   else if (k === ' ' || k === 'Enter') { sfx.unlock(); fire(myShot(a)); }
   else return;
+  if (k.startsWith('Arrow')) a.set = true;
   e.preventDefault();
   paintAim();
 }
@@ -713,7 +726,8 @@ function turnWind() {
 }
 function paintAim() {
   const el = $('gfAim');
-  if (!M || M.phase !== 'aim' || !isMyInput()) { el.textContent = ''; return; }
+  if (!M || M.phase !== 'aim' || !isMyInput()) { el.textContent = ''; $('gfHit').hidden = true; return; }
+  $('gfHit').hidden = !M.aim[M.turn].set; // ねらいを決めるまでは出さない
   const a = M.aim[M.turn], b = cur().ball;
   const s = GC.surfAt(M.C, b.x, b.y);
   const pv = GC.preview(M.C, b, myShot(a));
@@ -1151,7 +1165,7 @@ function draw(now) {
 function drawMini() {
   const C = M.C, im = M.img;
   const h = Math.min(200, Hh * 0.32, Math.min(170, W * 0.36) * im.cv.height / im.cv.width), w = h * im.cv.width / im.cv.height;
-  const x0 = W - w - 12, y0 = Hh - h - (W < 560 ? 112 : 64);
+  const x0 = W - w - 12, y0 = Hh - h - 112;
   ctx.globalAlpha = 0.92;
   ctx.drawImage(im.cv, x0, y0, w, h);
   ctx.globalAlpha = 1;
