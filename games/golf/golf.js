@@ -34,8 +34,8 @@ const D = {
   how1: ['画面のどこかを押して、打ちたい方向と<b>反対</b>に引っぱってねらいます（パチンコと同じ）。引く長さが強さ。離してもまだ打たないので、曲げやクラブを直したり、引っぱり直したりして、<b>「打つ」</b>を押します。丸い印が落ちる場所の目安（風は入っていません）', 'Press anywhere, pull <b>away</b> from where you want to hit, like a slingshot, to aim. Longer pull = more power. Letting go does not hit yet: adjust the curve or club, or pull again, then press <b>Hit</b>. The ring shows roughly where it lands (wind not included)', '아무 곳이나 누르고 치고 싶은 방향의 <b>반대</b>로 당겨서 겨냥합니다(새총처럼). 길게 당길수록 강하게. 손을 떼도 아직 치지 않으니 휘기나 클럽을 바꾸거나 다시 당긴 뒤 <b>치기</b>를 누르세요', '按住屏幕任意处，向想打方向的<b>反方向</b>拉来瞄准（像弹弓一样）。拉得越长力量越大。松手后还不会击球，可以调整弧线、球杆或重新拉，然后按<b>击球</b>'],
   how2: ['クラブ：ウッド＝遠くへ　アイアン＝ねらって　パター＝転がす（グリーンで）。キー 1・2・3 でも切り替え', 'Clubs: Wood = long, Iron = accurate, Putter = roll (on the green). Keys 1, 2, 3 also switch', '클럽: 우드 = 멀리, 아이언 = 정확하게, 퍼터 = 굴리기(그린에서). 1·2·3 키로도 변경', '球杆：木杆＝远距离，铁杆＝精准，推杆＝滚动（在果岭上）。也可按 1、2、3 切换'],
   how3: ['風に流されます。池・OB は1打罰で打った場所から。バンカーとラフからは飛びにくい', 'Wind pushes the ball. Water or out of bounds = 1 penalty stroke, replay from the same spot. Sand and rough cut your distance', '바람에 밀립니다. 연못·OB는 1벌타 후 친 자리에서. 벙커·러프에서는 덜 날아갑니다', '球会被风吹偏。落水或出界罚1杆，从原处重打。沙坑和长草区打不远'],
-  how5: ['グリーンには傾きがあります。流れる<b>矢印の方へ</b>ボールが曲がり、線の間がせまく、色が赤いほど急です。丸い印は平らなときの目安なので、曲がる分だけずらして打ちます。カップまで160mより近いと「傾きを見る」で、坂の向きと勾配を詳しく見られます', 'Greens are sloped. The ball breaks <b>the way the arrows flow</b>; closer lines and redder colour mean steeper. The ring assumes a flat green, so aim off to allow for the break. Within 160 m of the cup, tap View slope for a detailed map', '그린에는 경사가 있습니다. 흐르는 <b>화살표 쪽으로</b> 공이 휘고, 선이 촘촘하고 붉을수록 가파릅니다. 둥근 표시는 평평할 때 기준이니 휘는 만큼 빗겨 치세요. 컵까지 160m 안쪽이면 "경사 보기"로 자세히 볼 수 있습니다', '果岭有坡度。球会<b>向箭头流动的方向</b>弯，线越密、颜色越红，坡越陡。圆形标记按平地计算，请按弯曲量偏移瞄准。距球洞160米以内可点击“查看坡度”查看详情'],
-  slopeNote: ['矢印の方へ曲がる・線がせまいほど急', 'Breaks along the arrows; closer lines = steeper', '화살표 쪽으로 휨·선이 촘촘할수록 급함', '球向箭头方向弯·线越密越陡'],
+  how5: ['グリーンには傾きがあります。ボールは<b>「高」から「低」の方へ</b>曲がり、線の間がせまく、色が赤いほど急です。丸い印は平らなときの目安なので、曲がる分だけずらして打ちます。カップまで160mより近いと「傾きを見る」で、坂の向きと勾配を詳しく見られます', 'Greens are sloped. The ball breaks <b>from High toward Low</b>; closer lines and redder colour mean steeper. The ring assumes a flat green, so aim off to allow for the break. Within 160 m of the cup, tap View slope for a detailed map', '그린에는 경사가 있습니다. 공은 <b>"높음"에서 "낮음" 쪽으로</b> 휘고, 선이 촘촘하고 붉을수록 가파릅니다. 둥근 표시는 평평할 때 기준이니 휘는 만큼 빗겨 치세요. 컵까지 160m 안쪽이면 "경사 보기"로 자세히 볼 수 있습니다', '果岭有坡度。球会<b>从“高”向“低”</b>弯，线越密、颜色越红，坡越陡。圆形标记按平地计算，请按弯曲量偏移瞄准。距球洞160米以内可点击“查看坡度”查看详情'],
+  slopeNote: ['「低」の方へ曲がる・線がせまいほど急', 'Breaks toward Low; closer lines = steeper', '"낮음" 쪽으로 휨·선이 촘촘할수록 급함', '球向“低”的方向弯·线越密越陡'],
   slopeBtn: ['傾きを見る', 'View slope', '경사 보기', '查看坡度'],
   slopeTitle: ['グリーンの傾き', 'Green slope', '그린 경사', '果岭坡度'],
   slopeHelp: ['線は高さ10cmごと。間がせまく、色が赤いほど急です。ボールは「高」から「低」の方へ流れます。勾配 3% は 1m で 3cm の坂です', 'Each line is 10 cm of height. Closer lines and redder colour mean steeper. The ball drifts from High to Low. A 3% grade drops 3 cm per metre', '선은 높이 10cm마다. 촘촘하고 붉을수록 급합니다. 공은 "높음"에서 "낮음" 쪽으로 흐릅니다. 3%는 1m에 3cm입니다', '每条线代表 10 厘米高度。线越密、颜色越红越陡。球会从“高”流向“低”。3% 即每米 3 厘米'],
@@ -771,22 +771,19 @@ function slopeLayer(C) {
   cv.getContext('2d').putImageData(im, 0, 0);
   return (C.ink = { cv, half });
 }
-// 坂の矢印を置く所：ボールとカップの間に最大3本（グリーンの中だけ）
-function slopeSpots(C, b) {
-  const g = C.green, at = (t) => [b.x + (C.cup.x - b.x) * t, b.y + (C.cup.y - b.y) * t], inG = (t) => GC.depth(g, ...at(t)) < 0.95;
-  let t0 = 0; while (t0 < 1 && !inG(t0)) t0 += 0.01;
-  const len = Math.hypot(C.cup.x - b.x, C.cup.y - b.y) * (1 - t0), n = len > 7 ? 3 : len > 4 ? 2 : len > 1.8 ? 1 : 0;
-  return Array.from({ length: n }, (_, i) => at(t0 + (1 - t0) * (i + 1) / (n + 1)));
+// 「高」「低」を書く所：グリーンの中で ok(x, y) が true の点から、いちばん高い所と低い所。ほとんど平らなら書かない
+function slopeEnds(C, ok) {
+  const g = C.green, R = g.reach; let hi = null, lo = null;
+  for (let x = g.x - R; x <= g.x + R; x += 0.5) for (let y = g.y - R; y <= g.y + R; y += 0.5) {
+    if (GC.depth(g, x, y) > 0.82 || !ok(x, y)) continue;
+    const h = GC.heightAt(C, x, y);
+    if (!hi || h > hi.h) hi = { w: 'slopeHi', h, x, y };
+    if (!lo || h < lo.h) lo = { w: 'slopeLo', h, x, y };
+  }
+  return hi && hi.h - lo.h > 0.03 ? [hi, lo] : [];
 }
-// 勾配 → 矢印の大きさ（0〜1）。ほとんどの坂が 1.5〜4.5% なので、その間で差が大きく出るようにする
-const steep = (gr) => clamp((gr - 1.5) / 3, 0, 1);
-// 坂の矢印（真ん中が x,y）。L＝長さ　w＝軸の太さ
-function slopeArrow(q, x, y, an, L, w, fill, edge) {
-  const h = Math.min(L * 0.55, w * 1.5 + 5), hw = w * 0.9 + 3;
-  q.save(); q.translate(x, y); q.rotate(an);
-  q.beginPath(); q.moveTo(-L / 2, -w / 2); q.lineTo(L / 2 - h, -w / 2); q.lineTo(L / 2 - h, -hw); q.lineTo(L / 2, 0); q.lineTo(L / 2 - h, hw); q.lineTo(L / 2 - h, w / 2); q.lineTo(-L / 2, w / 2); q.closePath();
-  q.lineJoin = 'round'; q.lineWidth = 2; q.strokeStyle = edge; q.stroke(); q.fillStyle = fill; q.fill();
-  q.restore();
+function slopeWord(q, s, x, y, z) {
+  q.font = `bold ${z}px system-ui,sans-serif`; q.textAlign = 'center'; q.lineJoin = 'round'; q.lineWidth = 4; q.strokeStyle = 'rgba(255,255,255,.92)'; q.strokeText(s, x, y); q.fillStyle = '#13261a'; q.fillText(s, x, y);
 }
 let slopeV = null; // 開いている間だけ { w2p, p2w, pic, S, mark }
 const gradeOf = (C, x, y) => { const s = GC.slopeAt(C, x, y); return Math.hypot(s.x, s.y) / 9.8 * 100; };
@@ -816,14 +813,7 @@ function openSlope() {
   pic.getContext('2d').putImageData(im, 0, 0);
   c.width = c.height = N; c.style.width = c.style.height = S + 'px';
   // いちばん高い所と低い所（ふち・カップ・ボールの近くは文字がかぶるので避ける）
-  const ends = [[0, 0, 'slopeHi', -9], [0, 0, 'slopeLo', -9]];
-  for (let x = -R; x <= R; x += 0.5) for (let y = -R; y <= R; y += 0.5) {
-    const X = g.x + x, Y = g.y + y;
-    if (GC.depth(g, X, Y) > 0.82 || Math.hypot(X - C.cup.x, Y - C.cup.y) * k < 40 || Math.hypot(X - b.x, Y - b.y) * k < 28) continue;
-    const h = GC.heightAt(C, X, Y);
-    if (h > ends[0][3]) ends[0] = [X, Y, 'slopeHi', h];
-    if (-h > ends[1][3]) ends[1] = [X, Y, 'slopeLo', -h];
-  }
+  const ends = slopeEnds(C, (x, y) => Math.hypot(x - C.cup.x, y - C.cup.y) * k > 40 && Math.hypot(x - b.x, y - b.y) * k > 28);
   slopeV = { ends, C, b, S, k, w2p, p2w, pic, mark: null };
   $('gfSlopeKey').innerHTML = `<span>${esc(tr('gentle'))} 1.5%</span><span>3%</span><span>${esc(tr('steepW'))} 4.5%〜</span>`;
   $('gfSlopeKey').style.background = `linear-gradient(90deg,${TINT.map(q => `rgb(${q})`)})`;
@@ -844,17 +834,7 @@ function drawSlopeMap() {
   q.setTransform(DPR, 0, 0, DPR, 0, 0); q.drawImage(pic, 0, 0, S, S); q.lineCap = q.lineJoin = 'round';
   const [bx, by] = w2p(b.x, b.y), [cx, cy] = w2p(C.cup.x, C.cup.y);
   q.setLineDash([2, 7]); q.lineWidth = 3; q.strokeStyle = '#13261a'; q.beginPath(); q.moveTo(bx, by); q.lineTo(cx, cy); q.stroke(); q.setLineDash([]);
-  const text = (s, x, y, z) => { q.font = `bold ${z}px system-ui,sans-serif`; q.textAlign = 'center'; q.lineWidth = 3.5; q.strokeStyle = 'rgba(255,255,255,.9)'; q.strokeText(s, x, y); q.fillStyle = '#13261a'; q.fillText(s, x, y); };
-  let sp = slopeSpots(C, b); // 間がつまるときは真ん中の1本だけ
-  if (sp.length > 1 && Math.hypot(sp[1][0] - sp[0][0], sp[1][1] - sp[0][1]) * k < 28) sp = [sp[Math.floor(sp.length / 2)]];
-  for (const [x, y] of sp) {
-    const [px, py] = w2p(x, y), s = GC.slopeAt(C, x, y), v = Math.hypot(s.x, s.y), gr = v / 9.8 * 100, t = steep(gr);
-    if (gr < 0.3) continue;
-    const [ex, ey] = w2p(x + s.x / v, y + s.y / v);
-    slopeArrow(q, px, py, Math.atan2(ey - py, ex - px), 18 + t * 20, 2.5 + t * 4.5, '#fff', 'rgba(19,38,26,.9)');
-    text(gr.toFixed(1) + '%', px + (px > S - 70 ? -42 : 42), py + 5, 14);
-  }
-  for (const [x, y, w] of slopeV.ends) { const [px, py] = w2p(x, y); text(tr(w), px, py + 6, 17); }
+  for (const e of slopeV.ends) { const [px, py] = w2p(e.x, e.y); slopeWord(q, tr(e.w), px, py + 6, 18); }
   q.fillStyle = '#111'; q.beginPath(); q.arc(cx, cy, Math.max(5, 0.45 * k), 0, 7); q.fill();
   q.strokeStyle = '#fff'; q.lineWidth = 2.5; q.beginPath(); q.moveTo(cx, cy); q.lineTo(cx, cy - 26); q.stroke();
   q.fillStyle = '#e8372c'; q.beginPath(); q.moveTo(cx, cy - 26); q.lineTo(cx + 14, cy - 21); q.lineTo(cx, cy - 16); q.fill();
@@ -1116,8 +1096,9 @@ function drawPin(C, now) {
   ctx.fillStyle = '#e8372c';
   ctx.beginPath(); ctx.moveTo(cx, cy - pole); ctx.quadraticCurveTo(cx + 9, cy - pole + 3 + wave, cx + 18, cy - pole + 6); ctx.lineTo(cx, cy - pole + 12); ctx.fill();
 }
-// グリーンの傾き：色と等高線。下る向きは、ボールとカップの間の矢印で示す（グリーンの近くにいるときだけ）
-function drawSlope(C, now) {
+// グリーンの傾き：色と等高線。下る向きは「高」「低」の文字で示す（グリーンの近くにいるときだけ）
+let ends = { key: '' };
+function drawSlope(C) {
   const k = Hh / cam.vh, b = ballNow(M.turn);
   if (Math.hypot(b.x - C.green.x, b.y - C.green.y) > C.greenR + 14 || k < 7) return;
   const L = slopeLayer(C);
@@ -1125,20 +1106,24 @@ function drawSlope(C, now) {
   ctx.drawImage(L.cv, -L.half, -L.half, L.half * 2, L.half * 2);
   ctx.restore();
   if (M.phase !== 'aim') return;
-  const o = (now / 1600 % 1 - 0.5) * 0.7;
-  for (const [x, y] of slopeSpots(C, b)) {
-    const s = GC.slopeAt(C, x, y), v = Math.hypot(s.x, s.y); if (v < 0.03) continue;
-    const ux = s.x / v, uy = s.y / v, t = steep(v / 9.8 * 100), [px, py] = w2s(x + ux * o, y + uy * o), [ex, ey] = w2s(x + ux * (o + 1), y + uy * (o + 1));
-    ctx.globalAlpha = 0.55 + 0.45 * Math.cos(o / 0.7 * Math.PI);
-    slopeArrow(ctx, px, py, Math.atan2(ey - py, ex - px), 20 + t * 26, 3 + t * 5, '#fff', 'rgba(19,38,26,.9)');
+  // 画面に見えていて、まわりの表示・ボール・旗とかぶらない所に「高」「低」と書く
+  const t = camTarget(), key = [C.seed, b.x, b.y, t.x, t.y, t.vh, t.rot, W, Hh].join();
+  if (ends.key !== key) {
+    const keep = cam; cam = t; cam.th = Math.PI / 2 - cam.rot; // カメラが止まったときの位置で決める
+    const [bx, by] = w2s(b.x, b.y), [cx, cy] = w2s(C.cup.x, C.cup.y);
+    ends = { key, list: slopeEnds(C, (x, y) => {
+      const [px, py] = w2s(x, y);
+      return px > 34 && px < W - 34 && py > 135 && py < Hh - 190 && !(px > W - 175 && py > Hh - 305) && Math.hypot(px - bx, py - by) > 60 && !(Math.abs(px - cx) < 40 && py - cy > -65 && py - cy < 32);
+    }) };
+    cam = keep;
   }
-  ctx.globalAlpha = 1;
+  for (const e of ends.list) { const [px, py] = w2s(e.x, e.y); slopeWord(ctx, tr(e.w), px, py + 7, 20); }
 }
 function draw(now) {
   const C = M.C, k = Hh / cam.vh;
   paintNext(M.img);
   drawCourse(C, M.img);
-  drawSlope(C, now);
+  drawSlope(C);
   // ラフの木。ボールのすぐそばの木は透かす
   const me = ballNow(M.turn);
   for (const t of C.trees) {
