@@ -280,6 +280,15 @@ function slopeAt(C, x, y) {
   SLOPE.x = ax; SLOPE.y = ay;
   return SLOPE;
 }
+// グリーンの高さ（m。グリーンの中心が 0）。slopeAt は「この高さの下り坂 × 重力」になっている
+function heightAt(C, x, y) {
+  const h = (X, Y) => {
+    let v = -C.slope.tx * X - C.slope.ty * Y;
+    for (const b of C.slope.bumps) { const dx = X - b.x, dy = Y - b.y; v += b.h * Math.exp(-(dx * dx + dy * dy) / (2 * b.w * b.w)); }
+    return v;
+  };
+  return (h(x, y) - h(C.green.x, C.green.y)) / G;
+}
 function surfAt(C, x, y) {
   const q = near(C, x, y);
   if (q.off > OB_W) return 'oob';
@@ -452,5 +461,5 @@ function makeMatch(seed, holes) {
   return list;
 }
 
-window.GolfCore = { rng, hashStr, SURF, CLUBS, CLUB_ORDER, lieMul, makeHole, near, remain, target, surfAt, depth, slopeAt, simulate, preview, aiShot, AI_LEVELS, makeMatch };
+window.GolfCore = { rng, hashStr, SURF, CLUBS, CLUB_ORDER, lieMul, makeHole, near, remain, target, surfAt, depth, slopeAt, heightAt, simulate, preview, aiShot, AI_LEVELS, makeMatch };
 })();

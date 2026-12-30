@@ -33,8 +33,19 @@ const D = {
   how1: ['画面のどこかを押して、打ちたい方向と<b>反対</b>に引っぱって離すと打てます（パチンコと同じ）。引く長さが強さ。丸い印が落ちる場所の目安（風は入っていません）', 'Press anywhere, pull <b>away</b> from where you want to hit, and let go (like a slingshot). Longer pull = more power', '아무 곳이나 누르고 치고 싶은 방향의 <b>반대</b>로 당겼다 놓으면 칩니다(새총처럼). 길게 당길수록 강하게', '按住屏幕任意处，向想打方向的<b>反方向</b>拉再松开即可击球（像弹弓一样）。拉得越长力量越大'],
   how2: ['クラブ：ウッド＝遠くへ　アイアン＝ねらって　パター＝転がす（グリーンで）。キー 1・2・3 でも切り替え', 'Clubs: Wood = long, Iron = accurate, Putter = roll (on the green). Keys 1, 2, 3 also switch', '클럽: 우드 = 멀리, 아이언 = 정확하게, 퍼터 = 굴리기(그린에서). 1·2·3 키로도 변경', '球杆：木杆＝远距离，铁杆＝精准，推杆＝滚动（在果岭上）。也可按 1、2、3 切换'],
   how3: ['風に流されます。池・OB は1打罰で打った場所から。バンカーとラフからは飛びにくい', 'Wind pushes the ball. Water or out of bounds = 1 penalty stroke, replay from the same spot. Sand and rough cut your distance', '바람에 밀립니다. 연못·OB는 1벌타 후 친 자리에서. 벙커·러프에서는 덜 날아갑니다', '球会被风吹偏。落水或出界罚1杆，从原处重打。沙坑和长草区打不远'],
-  how5: ['グリーンには傾きがあります。流れる<b>矢印の方へ</b>ボールが曲がり、矢印が濃いほど急です。丸い印は平らなときの目安なので、曲がる分だけずらして打ちます', 'Greens are sloped. The ball breaks <b>the way the arrows flow</b>; bolder arrows are steeper. The ring assumes a flat green, so aim off to allow for the break', '그린에는 경사가 있습니다. 흐르는 <b>화살표 쪽으로</b> 공이 휘고, 진할수록 가파릅니다. 둥근 표시는 평평할 때 기준이니 휘는 만큼 빗겨 치세요', '果岭有坡度。球会<b>向箭头流动的方向</b>弯，箭头越深坡越陡。圆形标记按平地计算，请按弯曲量偏移瞄准'],
+  how5: ['グリーンには傾きがあります。流れる<b>矢印の方へ</b>ボールが曲がり、矢印が濃いほど急です。丸い印は平らなときの目安なので、曲がる分だけずらして打ちます。カップまで160mより近いと「傾きを見る」で、坂の向きと勾配を詳しく見られます', 'Greens are sloped. The ball breaks <b>the way the arrows flow</b>; bolder arrows are steeper. The ring assumes a flat green, so aim off to allow for the break. Within 160 m of the cup, tap View slope for a detailed map', '그린에는 경사가 있습니다. 흐르는 <b>화살표 쪽으로</b> 공이 휘고, 진할수록 가파릅니다. 둥근 표시는 평평할 때 기준이니 휘는 만큼 빗겨 치세요. 컵까지 160m 안쪽이면 "경사 보기"로 자세히 볼 수 있습니다', '果岭有坡度。球会<b>向箭头流动的方向</b>弯，箭头越深坡越陡。圆形标记按平地计算，请按弯曲量偏移瞄准。距球洞160米以内可点击“查看坡度”查看详情'],
   slopeNote: ['矢印の方へ曲がる', 'Breaks along the arrows', '화살표 쪽으로 휨', '球向箭头方向弯'],
+  slopeBtn: ['傾きを見る', 'View slope', '경사 보기', '查看坡度'],
+  slopeTitle: ['グリーンの傾き', 'Green slope', '그린 경사', '果岭坡度'],
+  slopeHelp: ['矢印の方へ下っています（ボールが流れる向き）。数字は勾配で、3% は 1m で 3cm の坂です', 'Arrows point downhill, the way the ball drifts. Numbers are the grade: 3% drops 3 cm per metre', '화살표 쪽이 내리막입니다(공이 흐르는 방향). 숫자는 기울기로, 3%는 1m에 3cm입니다', '箭头指向下坡（球会偏向的方向）。数字为坡度，3% 即每米 3 厘米'],
+  slopeTap: ['図を押すと、その場所の勾配が出ます', 'Tap the map to read the grade there', '그림을 누르면 그곳의 기울기가 나옵니다', '点击图中位置可查看该处坡度'],
+  slopeHere: ['押した場所：勾配 {p}%（1mで約{c}cm）', 'Tapped spot: {p}% (about {c} cm per metre)', '누른 곳: 기울기 {p}% (1m에 약 {c}cm)', '所点位置：坡度 {p}%（每米约 {c} 厘米）'],
+  slopeUp: ['上り {c}cm', '{c} cm uphill', '오르막 {c}cm', '上坡 {c}厘米'], slopeDown: ['下り {c}cm', '{c} cm downhill', '내리막 {c}cm', '下坡 {c}厘米'], slopeEven: ['高さはほぼ同じ', 'about level', '높이는 거의 같음', '高度几乎相同'],
+  slopeL: ['左へ流れる', 'drifts left', '왼쪽으로 흐름', '向左偏'], slopeR: ['右へ流れる', 'drifts right', '오른쪽으로 흐름', '向右偏'], slopeS: ['横の流れは少ない', 'little sideways drift', '옆 흐름은 적음', '横向偏移很小'],
+  slopeSide: ['横から見た坂（ボール → カップ）', 'Side view (ball → cup)', '옆에서 본 경사 (공 → 컵)', '侧面坡度（球 → 球洞）'],
+  slopeSideIn: ['横から見た坂（グリーンの入口 → カップ）', 'Side view (green edge → cup)', '옆에서 본 경사 (그린 입구 → 컵)', '侧面坡度（果岭边缘 → 球洞）'],
+  slopeMid: ['細い線は、高さ10cmごとの線です', 'Thin lines mark every 10 cm of height', '가는 선은 높이 10cm마다', '细线表示每 10 厘米高度'],
+  close: ['とじる', 'Close', '닫기', '关闭'],
   how6: ['左下の「曲げ」で、ボールを左右に曲げて打てます（点線が曲がって見えます。パターでは使えません）。キー A・D でも変えられます', 'Use the Curve slider (bottom left) to bend the ball left or right; the dotted line shows it. Not available with the putter. Keys A and D also work', '왼쪽 아래 "휘기"로 공을 좌우로 휘어 칠 수 있습니다(점선이 휘어 보입니다. 퍼터는 불가). A·D 키로도 변경', '用左下角的"弧线"可让球向左或向右弯（虚线会显示，推杆不可用）。也可按 A、D 键'],
   how7: ['木に当たると跳ね返ります。低く飛ぶウッドは当たりやすく、高く上がるアイアンなら越えられることがあります', 'Balls bounce off trees. Low wood shots hit them easily; a high iron can carry over', '나무에 맞으면 튕깁니다. 낮게 나는 우드는 맞기 쉽고, 높이 뜨는 아이언은 넘길 수 있습니다', '球碰到树会弹开。木杆球路低容易撞树，铁杆球路高有时能越过'],
   curve: ['曲げ', 'Curve', '휘기', '弧线'], straight: ['まっすぐ', 'straight', '똑바로', '直球'], toL: ['左 {p}%', 'left {p}%', '왼쪽 {p}%', '左 {p}%'], toR: ['右 {p}%', 'right {p}%', '오른쪽 {p}%', '右 {p}%'],
@@ -125,6 +136,17 @@ const CSS = `
 #gfClubs button{font:inherit;font-size:14px;border:0;border-radius:10px;padding:8px 12px;background:rgba(255,255,255,.85);color:#13261a;cursor:pointer}
 #gfClubs button.on{background:#13261a;color:#fff}
 #gfClubs button:disabled{opacity:.5}
+#gfSlopeBtn{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(130px + env(safe-area-inset-bottom));font:inherit;font-size:15px;font-weight:bold;border:0;border-radius:10px;padding:10px 14px;background:#13261a;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#gfSlopeBtn[hidden]{display:none}
+#gfSlope .gfPanel{max-width:420px;padding:14px}
+#gfSlope h2{margin:0 0 8px;font-size:18px;justify-content:space-between}
+#gfSlope canvas{display:block;margin:0 auto;border-radius:12px;touch-action:none}
+#gfSlopeSum{margin:10px 0 0;font-size:18px;font-weight:bold;line-height:1.5}
+#gfSlopeTap{margin:4px 0 10px;font-size:15px;min-height:1.5em}
+#gfSlope .cap{margin:0 0 4px;font-size:14px;font-weight:bold}
+#gfSlope p.note{font-size:14px}
+.gfKey{display:flex;gap:4px;margin:8px 0 0;font-size:13px;text-align:center}
+.gfKey span{flex:1;border-radius:6px;padding:3px 0;color:#13261a;font-weight:bold}
 #gfAim{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));background:rgba(255,255,255,.85);border-radius:10px;padding:6px 10px;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
 #gfAim:empty{display:none}
 @media (max-width:560px){#gfAim{bottom:calc(62px + env(safe-area-inset-bottom))}#gfHud{font-size:12.5px}#gfHud b{font-size:15px}}
@@ -185,6 +207,7 @@ const HTML = `
 <div id="gfClubs" hidden>
   <button data-club="wood" data-g="wood"></button><button data-club="iron" data-g="iron"></button><button data-club="putter" data-g="putter"></button>
 </div>
+<button id="gfSlopeBtn" data-g="slopeBtn" hidden></button>
 <div id="gfAim"></div>
 <div id="gfToast"></div>
 
@@ -212,6 +235,19 @@ const HTML = `
     <h2 data-g="howTo"></h2>
     <ul><li data-g="how1"></li><li data-g="how2"></li><li data-g="how3"></li><li data-g="how6"></li><li data-g="how7"></li><li data-g="how5"></li><li data-g="how4"></li></ul>
     <div class="gfAd" data-g="adSlot"></div>
+  </div>
+</div>
+
+<div class="gfOv" id="gfSlope" hidden>
+  <div class="gfPanel" role="dialog" aria-modal="true" aria-labelledby="gfSlopeT">
+    <h2><span id="gfSlopeT" data-g="slopeTitle"></span><button class="gfBtn" id="gfSlopeX" data-g="close"></button></h2>
+    <canvas id="gfSlopeCv"></canvas>
+    <div class="gfKey" id="gfSlopeKey"></div>
+    <p id="gfSlopeSum"></p>
+    <p id="gfSlopeTap" aria-live="polite"></p>
+    <p class="cap" id="gfSlopeSideT"></p>
+    <canvas id="gfSlopeSide"></canvas>
+    <p class="note"><span data-g="slopeHelp"></span><br><span data-g="slopeMid"></span></p>
   </div>
 </div>
 
@@ -266,6 +302,10 @@ function build() {
   const cr = $('gfCurveR');
   cr.addEventListener('input', () => setCurve(Math.abs(+cr.value) < 10 ? 0 : +cr.value / 100)); // 真ん中の近くは「まっすぐ」に吸いつく
   cr.addEventListener('change', () => { paintCurve(); cr.blur(); }); // 矢印キーがねらいの操作に戻るように
+  $('gfSlopeBtn').addEventListener('click', openSlope);
+  $('gfSlopeX').addEventListener('click', closeSlope);
+  $('gfSlope').addEventListener('click', (e) => { if (e.target === $('gfSlope')) closeSlope(); });
+  $('gfSlopeCv').addEventListener('pointerdown', tapSlope);
   $('gfBack').addEventListener('click', (e) => { e.preventDefault(); location.hash = ''; });
   // 入力
   cv.addEventListener('pointerdown', onDown);
@@ -273,7 +313,7 @@ function build() {
   addEventListener('pointerup', onUp);
   addEventListener('pointercancel', () => { drag = null; });
   addEventListener('keydown', onKey);
-  addEventListener('resize', resize);
+  addEventListener('resize', () => { resize(); if (slopeV) openSlope(); });
   applyLang();
 }
 function applyLang() {
@@ -283,6 +323,7 @@ function applyLang() {
   $('gfLang').value = lang();
   paintMenu(); paintMembers();
   if (M) { paintHud(); }
+  if (slopeV) openSlope();
 }
 const clampCount = (n) => ([2, 3, 4].includes(n) ? n : 2);
 const store = {
@@ -308,7 +349,7 @@ function paintMenu() {
 function myRawName() { return $('gfName').value.trim().slice(0, 12); }
 function myName() { return myRawName() || tr('you'); }
 
-function show(id) { ['gfMenu', 'gfRoom', 'gfEnd'].forEach(x => { $(x).hidden = x !== id; }); }
+function show(id) { closeSlope(); $('gfSlopeBtn').hidden = true; ['gfMenu', 'gfRoom', 'gfEnd'].forEach(x => { $(x).hidden = x !== id; }); }
 function showMenu() {
   M = null; show('gfMenu');
   $('gfHud').hidden = true; $('gfClubs').hidden = true; $('gfCurve').hidden = true; $('gfTurn').textContent = ''; $('gfAim').textContent = '';
@@ -613,6 +654,7 @@ function onUp() {
 }
 function onKey(e) {
   if (!opened || !M) return;
+  if (slopeV) { if (e.key === 'Escape') closeSlope(); return; } // 傾きを見ている間は打たない
   if (e.target && e.target.tagName === 'INPUT') return;
   if (M.phase === 'fly' && (e.key === ' ' || e.key === 'Enter') && anim) { anim.speed = 4; e.preventDefault(); return; }
   if (M.phase !== 'aim' || !isMyInput()) return;
@@ -653,6 +695,8 @@ function paintHud() {
   $('gfTurn').textContent = (M.phase === 'card' || M.phase === 'matchEnd' || M.phase === 'holeEnd') ? '' : turn;
   const mine = M.phase === 'aim' && isMyInput();
   $('gfClubs').hidden = !mine;
+  $('gfSlopeBtn').hidden = !(mine && distToCup(p.ball) < SLOPE_FROM);
+  if (!mine) closeSlope();
   paintCurve();
   root.querySelectorAll('#gfClubs button').forEach(b => b.classList.toggle('on', b.dataset.club === M.club));
   paintAim();
@@ -685,6 +729,103 @@ function toast(msg, ms) {
   el.textContent = msg; el.classList.add('show');
   clearTimeout(toastT);
   toastT = setTimeout(() => el.classList.remove('show'), ms || 1500);
+}
+
+// ===== グリーンの傾きを詳しく見る画面 =====
+const SLOPE_FROM = 160; // カップまでこの距離（m）より近いとボタンを出す（1打で届くくらい）
+const BANDS = [[2, [190, 232, 170], '0–2%'], [3, [250, 226, 110], '2–3%'], [4, [247, 165, 80], '3–4%'], [99, [233, 105, 90], '4%+']];
+let slopeV = null; // 開いている間だけ { w2p, p2w, pic, S, mark }
+const gradeOf = (C, x, y) => { const s = GC.slopeAt(C, x, y); return Math.hypot(s.x, s.y) / 9.8 * 100; };
+function closeSlope() { if (!slopeV) return; slopeV = null; $('gfSlope').hidden = true; }
+function openSlope() {
+  if (!M || !M.C || M.phase !== 'aim' || !isMyInput()) return;
+  const C = M.C, g = C.green, b = cur().ball, d = distToCup(b);
+  $('gfSlope').hidden = false; drag = null;
+  const c = $('gfSlopeCv'), S = Math.round(Math.min($('gfSlope').clientWidth - 56, 392, Math.max(240, Hh * 0.5)));
+  const onG = GC.surfAt(C, b.x, b.y) === 'green';
+  // ボールからカップへ向かう方が上。近くにいるときはボールも入るように広げる
+  const rot = d > 0.5 ? Math.atan2(C.cup.y - b.y, C.cup.x - b.x) : cam.rot, th = Math.PI / 2 - rot, co = Math.cos(th), si = Math.sin(th);
+  let R = 0;
+  for (let a = 0; a < 6.28; a += 0.1) { let q = 0; while (q < g.reach * 1.3 && GC.depth(g, g.x + Math.cos(a) * q, g.y + Math.sin(a) * q) <= 1) q += 0.25; R = Math.max(R, q); }
+  const bd = Math.hypot(b.x - g.x, b.y - g.y), half = (bd < R + 10 ? Math.max(R, bd) : R) + 1.5, k = S / 2 / half;
+  const w2p = (x, y) => { const dx = x - g.x, dy = y - g.y; return [S / 2 + (dx * co - dy * si) * k, S / 2 - (dx * si + dy * co) * k]; };
+  const p2w = (px, py) => { const X = (px - S / 2) / k, Y = (S / 2 - py) / k; return [g.x + X * co + Y * si, g.y - X * si + Y * co]; };
+  // 色（勾配）と、高さ10cmごとの線
+  const N = Math.round(S * DPR), pic = document.createElement('canvas'); pic.width = pic.height = N;
+  const im = new ImageData(N, N), D8 = im.data, up = new Int16Array(N).fill(999);
+  for (let j = 0, o = 0; j < N; j++) for (let i = 0, left = 999; i < N; i++, o += 4) {
+    const [x, y] = p2w((i + 0.5) / DPR, (j + 0.5) / DPR);
+    let col = [63, 143, 58], lv = 999, m = 1;
+    if (GC.depth(g, x, y) <= 1) {
+      const gr = gradeOf(C, x, y); col = BANDS.find(q => gr < q[0])[1];
+      lv = Math.floor(GC.heightAt(C, x, y) * 10);
+      if ((left !== 999 && left !== lv) || (up[i] !== 999 && up[i] !== lv)) m = 0.72;
+    }
+    left = lv; up[i] = lv;
+    D8[o] = col[0] * m; D8[o + 1] = col[1] * m; D8[o + 2] = col[2] * m; D8[o + 3] = 255;
+  }
+  pic.getContext('2d').putImageData(im, 0, 0);
+  c.width = c.height = N; c.style.width = c.style.height = S + 'px';
+  slopeV = { C, b, S, k, w2p, p2w, pic, mark: null };
+  $('gfSlopeKey').innerHTML = BANDS.map(q => `<span style="background:rgb(${q[1]})">${q[2]}</span>`).join('');
+  $('gfSlopeTap').textContent = tr('slopeTap');
+  // ボール → カップの坂（ボールがグリーンの外なら、グリーンに入る所から）
+  const n = 60, at = (t) => [b.x + (C.cup.x - b.x) * t, b.y + (C.cup.y - b.y) * t];
+  let t0 = 0;
+  if (!onG) { t0 = 1; while (t0 > 0.002 && GC.depth(g, ...at(t0 - 0.002)) <= 1) t0 -= 0.002; }
+  const hs = []; let side = 0;
+  for (let i = 0; i <= n; i++) { const [x, y] = at(t0 + (1 - t0) * i / n), s = GC.slopeAt(C, x, y); side += (s.x * Math.sin(rot) - s.y * Math.cos(rot)) / (n + 1); hs.push(GC.heightAt(C, x, y)); }
+  const cm = Math.round((hs[n] - hs[0]) * 100), sp = side / 9.8 * 100; // sp：右が＋
+  $('gfSlopeSum').innerHTML = [`${tr('toPin')} ${d < 10 ? d.toFixed(1) : Math.round(d)}m`, Math.abs(cm) < 2 ? tr('slopeEven') : tr(cm > 0 ? 'slopeUp' : 'slopeDown', { c: Math.abs(cm) }), Math.abs(sp) < 0.5 ? tr('slopeS') : tr(sp > 0 ? 'slopeR' : 'slopeL')].map(t => `<span style="white-space:nowrap">${esc(t)}</span>`).join(' ・ ');
+  $('gfSlopeSideT').textContent = tr(onG ? 'slopeSide' : 'slopeSideIn');
+  drawSlopeMap(); drawSlopeSide(hs, S, d * (1 - t0));
+}
+function drawSlopeMap() {
+  const { C, b, S, k, w2p, p2w, pic, mark } = slopeV, q = $('gfSlopeCv').getContext('2d');
+  q.setTransform(DPR, 0, 0, DPR, 0, 0); q.drawImage(pic, 0, 0, S, S); q.lineCap = q.lineJoin = 'round';
+  const [bx, by] = w2p(b.x, b.y), [cx, cy] = w2p(C.cup.x, C.cup.y);
+  q.setLineDash([2, 7]); q.lineWidth = 3; q.strokeStyle = '#13261a'; q.beginPath(); q.moveTo(bx, by); q.lineTo(cx, cy); q.stroke(); q.setLineDash([]);
+  const text = (s, x, y, z) => { q.font = `bold ${z}px system-ui,sans-serif`; q.textAlign = 'center'; q.lineWidth = 3.5; q.strokeStyle = 'rgba(255,255,255,.9)'; q.strokeText(s, x, y); q.fillStyle = '#13261a'; q.fillText(s, x, y); };
+  const step = S / 7;
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) {
+    const px = (i + 0.5) * step, py = (j + 0.5) * step, [x, y] = p2w(px, py);
+    if (GC.depth(C.green, x, y) > 0.93 || Math.hypot(px - cx, py - cy) < 24 || Math.hypot(px - bx, py - by) < 24) continue;
+    const s = GC.slopeAt(C, x, y), v = Math.hypot(s.x, s.y), gr = v / 9.8 * 100;
+    if (gr > 0.3) {
+      const [ex, ey] = w2p(x + s.x / v, y + s.y / v), a = Math.atan2(ey - py, ex - px), L = 7 + Math.min(6, gr) * 1.6, ax = px, ay = py - 7;
+      q.beginPath(); q.moveTo(ax - Math.cos(a) * L, ay - Math.sin(a) * L); q.lineTo(ax + Math.cos(a) * L, ay + Math.sin(a) * L);
+      for (const e of [-0.6, 0.6]) { q.moveTo(ax + Math.cos(a) * L, ay + Math.sin(a) * L); q.lineTo(ax + Math.cos(a) * L - Math.cos(a + e) * 8, ay + Math.sin(a) * L - Math.sin(a + e) * 8); }
+      q.lineWidth = 2.5; q.strokeStyle = '#13261a'; q.stroke();
+    }
+    text(gr.toFixed(1), px, py + 18, 13);
+  }
+  q.fillStyle = '#111'; q.beginPath(); q.arc(cx, cy, Math.max(5, 0.45 * k), 0, 7); q.fill();
+  q.strokeStyle = '#fff'; q.lineWidth = 2.5; q.beginPath(); q.moveTo(cx, cy); q.lineTo(cx, cy - 26); q.stroke();
+  q.fillStyle = '#e8372c'; q.beginPath(); q.moveTo(cx, cy - 26); q.lineTo(cx + 14, cy - 21); q.lineTo(cx, cy - 16); q.fill();
+  q.fillStyle = '#fff'; q.strokeStyle = COLORS[M.turn]; q.lineWidth = 3; q.beginPath(); q.arc(bx, by, 7, 0, 7); q.fill(); q.stroke();
+  if (mark) { const [x, y] = w2p(...mark); q.strokeStyle = '#fff'; q.lineWidth = 6; q.beginPath(); q.arc(x, y, 11, 0, 7); q.stroke(); q.strokeStyle = '#13261a'; q.lineWidth = 3; q.stroke(); }
+}
+function tapSlope(e) {
+  if (!slopeV) return;
+  const r = $('gfSlopeCv').getBoundingClientRect(), p = slopeV.p2w(e.clientX - r.left, e.clientY - r.top), C = slopeV.C;
+  const ok = GC.depth(C.green, p[0], p[1]) <= 1;
+  slopeV.mark = ok ? p : null;
+  const gr = gradeOf(C, p[0], p[1]).toFixed(1);
+  $('gfSlopeTap').textContent = ok ? tr('slopeHere', { p: gr, c: gr }) : tr('slopeTap');
+  drawSlopeMap();
+}
+// 横から見た坂。高さは見やすいように大きく描く（一番高い所と低い所の差は cm で書く）
+function drawSlopeSide(hs, S, len) {
+  const c = $('gfSlopeSide'), q = c.getContext('2d'), H = 84, m = 16;
+  c.width = Math.round(S * DPR); c.height = H * DPR; c.style.width = S + 'px'; c.style.height = H + 'px';
+  q.setTransform(DPR, 0, 0, DPR, 0, 0); q.fillStyle = '#e8f1f5'; q.fillRect(0, 0, S, H);
+  const lo = Math.min(...hs), hi = Math.max(...hs), ky = Math.min(40 / Math.max(hi - lo, 0.01), (S - 2 * m) / Math.max(len, 0.1) * 12);
+  const X = (i) => m + (S - 2 * m) * i / (hs.length - 1), Y = (h) => 72 - (h - lo) * ky;
+  q.fillStyle = '#62c24f'; q.beginPath(); q.moveTo(0, H); q.lineTo(0, Y(hs[0])); hs.forEach((h, i) => q.lineTo(X(i), Y(h))); q.lineTo(S, Y(hs[hs.length - 1])); q.lineTo(S, H); q.fill();
+  const x = X(hs.length - 1), y = Y(hs[hs.length - 1]);
+  q.strokeStyle = '#13261a'; q.lineWidth = 2; q.beginPath(); q.moveTo(x, y); q.lineTo(x, y - 22); q.stroke();
+  q.fillStyle = '#e8372c'; q.beginPath(); q.moveTo(x, y - 22); q.lineTo(x - 12, y - 17); q.lineTo(x, y - 12); q.fill();
+  q.fillStyle = '#fff'; q.strokeStyle = COLORS[M.turn]; q.lineWidth = 2.5; q.beginPath(); q.arc(m, Y(hs[0]) - 6, 5, 0, 7); q.fill(); q.stroke();
 }
 
 // ===== コースの絵（ホールごとに1回、1ピクセルずつ地面の種類を調べて塗る） =====
