@@ -177,7 +177,57 @@ function makeHole(seed, par) {
   // 風（向きと強さ）
   const ws = Math.round(between(1, 8) * 2) / 2, wa = R() * Math.PI * 2;
   C.wind = { x: Math.cos(wa) * ws, y: Math.sin(wa) * ws, s: ws };
+  plantTrees(C, R, corners);
   return C;
+}
+// 木：{ x, y, r：葉の半径, h：高さ, in：コースの中（ラフ）の木か, v：絵の種類 }
+const TREE_CELL = 8, TREE_MAX = 15;
+function plantTrees(C, R, corners) {
+  const { X, Y, A, n } = C;
+  const list = C.trees = [];
+  const add = (x, y, r, h, inn) => list.push({ x, y, r, h, in: inn, v: Math.floor(R() * 4) });
+  // OB の森：道の横（両側と、ティー・カップの先）。ほかの道の中に入る木はやめる
+  for (let k = 0; k < 1100; k++) {
+    const i = Math.floor(R() * (n + 1)), e = i < 12 ? -1 : i > n - 12 ? 1 : 0;
+    const an = e ? A[i] + (e < 0 ? Math.PI : 0) + (R() - 0.5) * 3 : A[i] + (R() < 0.5 ? 1 : -1) * Math.PI / 2;
+    const o = OB_W + 3 + R() * 20, x = X[i] + Math.cos(an) * o, y = Y[i] + Math.sin(an) * o;
+    if (near(C, x, y).off >= OB_W + 2) add(x, y, 2.5 + R() * 3, 10 + R() * 5, false);
+  }
+  // ラフの木：フェアウェイ・グリーン・ティー・池・バンカーにはかぶらない所だけ
+  const tryIn = (i, o) => {
+    i = Math.max(0, Math.min(n, Math.round(i)));
+    const x = X[i] + Math.sin(A[i]) * o, y = Y[i] - Math.cos(A[i]) * o, r = 2.8 + R() * 2.2;
+    const q = near(C, x, y);
+    if (q.off > OB_W - r || q.off < C.fw(q.s) + r + 1.5) return;
+    if (Math.hypot(x - C.tee.x, y - C.tee.y) < 30 || Math.hypot(x - C.green.x, y - C.green.y) < C.greenR + r + 9) return;
+    if (C.waters.some(e => depth(e, x, y) < 1 + 2.5 / e.b) || C.bunkers.some(e => depth(e, x, y) < 1 + r / e.b)) return;
+    if (list.some(t => t.in && Math.hypot(t.x - x, t.y - y) < (t.r + r) * 0.75)) return;
+    add(x, y, r, 9 + R() * 5, true);
+  };
+  for (const c of corners) for (let k = 0; k < 7; k++) tryIn(c.i + (R() - 0.5) * 26, c.side * (22 + R() * 34)); // 角の内側（近道をふさぐ）
+  for (let d = 60; d < C.len - 40; d += 26 + R() * 26) tryIn(d / STEP, (R() < 0.5 ? -1 : 1) * (19 + R() * 40));
+  // 当たりの計算を速くするため、マスごとに木を分けておく
+  C.tg = new Map();
+  for (const t of list) {
+    const q = (v) => Math.floor(v / TREE_CELL);
+    for (let a = q(t.x - t.r); a <= q(t.x + t.r); a++) for (let b = q(t.y - t.r); b <= q(t.y + t.r); b++) {
+      const key = a * 4096 + b, l = C.tg.get(key);
+      if (l) l.push(t); else C.tg.set(key, [t]);
+    }
+  }
+}
+// ボールが当たっている木（なければ null）。2 m より下は幹だけ、上は丸い葉
+function treeAt(C, x, y, z) {
+  if (z > TREE_MAX) return null;
+  const l = C.tg.get(Math.floor(x / TREE_CELL) * 4096 + Math.floor(y / TREE_CELL));
+  if (!l) return null;
+  for (const t of l) {
+    if (z >= t.h) continue;
+    const k = z < 2 ? 0 : (z - (t.h + 2) / 2) / ((t.h - 2) / 2), rr = z < 2 ? 0.5 : t.r * Math.sqrt(1 - k * k);
+    const dx = x - t.x, dy = y - t.y;
+    if (dx * dx + dy * dy < rr * rr) return t;
+  }
+  return null;
 }
 // 道からの離れ（off）と、道に沿った位置（s：ティーからの m）。返す入れ物は使い回す
 const NEAR = { off: 0, s: 0 };
@@ -240,8 +290,10 @@ function surfAt(C, x, y) {
 }
 
 // ===== ボールの物理 =====
-// shot：{ club, ang（ラジアン。0＝右、π/2＝奥）, pow（0〜1） }　wind：{x,y}（null なら無風）
+// shot：{ club, ang（ラジアン。0＝右、π/2＝奥）, pow（0〜1）, cv（曲げ −1＝左〜1＝右。パターは無し） }　wind：{x,y}（null なら無風）
 // 返り値：{ x, y, st：'rest'｜'holed'｜'water'｜'oob', pts：通った点 [x,y,z,...]（rec のとき。1/60 秒ごと） }
+const CURVE = 0.16; // 最大に曲げたとき、飛ぶ向きが変わる速さ（ラジアン/秒）
+const curveOf = (shot) => (CLUBS[shot.club].roll ? 0 : Math.max(-1, Math.min(1, shot.cv || 0)) * CURVE);
 const G = 9.8, K = 0.07, DT = 1 / 120, CUP_SPEED = 2.6, CUP_R = 0.45;
 function segDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
@@ -258,18 +310,28 @@ function simulate(C, from, shot, wind, rec, flat) {
   let vx = sp * Math.cos(lift) * ca, vy = sp * Math.cos(lift) * sa, vz = sp * Math.sin(lift);
   let mode = cl.roll ? 'roll' : 'air', st = 'rest', lipped = false;
   const wx = wind ? wind.x : 0, wy = wind ? wind.y : 0;
-  const pts = rec ? [x, y, 0] : null;
+  const pts = rec ? [x, y, 0] : null, hits = []; // hits：木に当たったときの pts の番号
+  let spin = CLUBS[shot.club] ? curveOf(shot) : 0;
+  const bounceTree = (t, keep) => { // 木の中心から外へ跳ね返る。外へ向かっているときは当たらない
+    const dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d, vn = vx * nx + vy * ny;
+    if (vn >= 0) return;
+    vx = (vx - 1.7 * vn * nx) * keep; vy = (vy - 1.7 * vn * ny) * keep; vz *= 0.3; spin = 0;
+    if (rec) hits.push(pts.length / 3);
+  };
   for (let step = 1; step < 120 * 45; step++) {
     if (mode === 'air') {
-      vx += -K * (vx - wx) * DT; vy += -K * (vy - wy) * DT; vz += (-G - K * vz) * DT;
+      const ox = vx;
+      vx += (-K * (vx - wx) + spin * vy) * DT; vy += (-K * (vy - wy) - spin * ox) * DT; vz += (-G - K * vz) * DT;
       x += vx * DT; y += vy * DT; z += vz * DT;
+      const t = z > 0 && treeAt(C, x, y, z);
+      if (t) bounceTree(t, 0.4);
       if (z <= 0) {
         z = 0;
         if (Math.hypot(x - C.cup.x, y - C.cup.y) < CUP_R * 0.8) { x = C.cup.x; y = C.cup.y; st = 'holed'; break; }
         const s = surfAt(C, x, y);
         if (s === 'water' || s === 'oob') { st = s; break; }
         const su = SURF[s];
-        vz = -vz * su.e; vx *= su.f; vy *= su.f;
+        vz = -vz * su.e; vx *= su.f; vy *= su.f; spin *= 0.4;
         if (vz < 1.5) { vz = 0; mode = 'roll'; }
       }
     } else {
@@ -280,6 +342,7 @@ function simulate(C, from, shot, wind, rec, flat) {
       if (on === 'green' && !flat) { const g = slopeAt(C, x, y); vx += g.x * DT; vy += g.y * DT; }
       const px = x, py = y;
       x += vx * DT; y += vy * DT;
+      if (on === 'rough') { const t = treeAt(C, x, y, 0); if (t) bounceTree(t, 0.5); }
       const s = surfAt(C, x, y);
       if (s === 'water' || s === 'oob') { st = s; break; }
       const dc = segDist(C.cup.x, C.cup.y, px, py, x, y);
@@ -291,7 +354,7 @@ function simulate(C, from, shot, wind, rec, flat) {
     if (rec && step % 2 === 0) pts.push(x, y, z);
   }
   if (rec) pts.push(x, y, 0);
-  return { x, y, st, pts };
+  return { x, y, st, pts, hits };
 }
 
 // 打つ前のねらい：最初に地面に落ちる場所（風なし）。パターは止まる場所の目安
@@ -301,16 +364,20 @@ function preview(C, from, shot) {
   const ca = Math.cos(shot.ang), sa = Math.sin(shot.ang);
   if (cl.roll) {
     const d = sp * sp / (2 * SURF[surfAt(C, from.x, from.y)].mu);
-    return { x: from.x + ca * d, y: from.y + sa * d, roll: true };
+    return { x: from.x + ca * d, y: from.y + sa * d, roll: true, path: null };
   }
   const lift = cl.lift * Math.PI / 180;
   let x = from.x, y = from.y, z = 0, vx = sp * Math.cos(lift) * ca, vy = sp * Math.cos(lift) * sa, vz = sp * Math.sin(lift);
-  for (let i = 0; i < 120 * 20; i++) {
-    vx += -K * vx * DT; vy += -K * vy * DT; vz += (-G - K * vz) * DT;
+  const spin = curveOf(shot), path = [x, y]; // path：上から見た飛ぶ線（曲げを入れて描く）
+  for (let i = 1; i < 120 * 20; i++) {
+    const ox = vx;
+    vx += (-K * vx + spin * vy) * DT; vy += (-K * vy - spin * ox) * DT; vz += (-G - K * vz) * DT;
     x += vx * DT; y += vy * DT; z += vz * DT;
     if (z <= 0) break;
+    if (i % 15 === 0) path.push(x, y);
   }
-  return { x, y, roll: false };
+  path.push(x, y);
+  return { x, y, roll: false, path };
 }
 
 // ===== AI =====
@@ -347,7 +414,7 @@ function aiShot(C, ball, level, wind, R = Math.random) {
   const cand = [];
   for (let i = 0; i < P.n; i++) {
     const club = clubs[Math.floor(R() * clubs.length)];
-    const sh = { club, ang: base + (R() - 0.5) * 2 * spread, pow: 0.05 + R() * 0.95 };
+    const sh = { club, ang: base + (R() - 0.5) * 2 * spread, pow: 0.05 + R() * 0.95, cv: P.wind && R() < 0.4 ? (R() - 0.5) * 2 : 0 }; // 上級者から上は曲げも使う
     cand.push([cost(sh), sh]);
   }
   // 自分のブレも考えて選ぶ（少しずれただけで池に落ちる打ち方を避ける）
@@ -359,7 +426,7 @@ function aiShot(C, ball, level, wind, R = Math.random) {
   // 一番よかった打ち方のまわりを細かく探す
   const n2 = Math.min(150, P.n);
   for (let i = 0, sc = 1; i < n2; i++, sc *= 0.985) {
-    const sh = { club: best.club, ang: best.ang + (R() - 0.5) * 0.12 * sc, pow: Math.max(0.02, Math.min(1, best.pow + (R() - 0.5) * 0.2 * sc)) };
+    const sh = { club: best.club, ang: best.ang + (R() - 0.5) * 0.12 * sc, pow: Math.max(0.02, Math.min(1, best.pow + (R() - 0.5) * 0.2 * sc)), cv: best.cv && Math.max(-1, Math.min(1, best.cv + (R() - 0.5) * 0.4 * sc)) };
     const c = safe(sh);
     if (c < bc) { bc = c; best = sh; }
   }
@@ -368,6 +435,7 @@ function aiShot(C, ball, level, wind, R = Math.random) {
     club: best.club,
     ang: best.ang + gauss(R) * P.sa * Math.PI / 180,
     pow: Math.max(0.02, Math.min(1, best.pow * (1 + gauss(R) * P.sp))),
+    cv: best.cv,
   };
 }
 

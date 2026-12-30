@@ -5,7 +5,7 @@
 'use strict';
 const GC = window.GolfCore;
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const ROOM_PREFIX = 'webgame-golf6-'; // 通信の形が違う版とつながらないように変える（golf1＝横から見た版、golf2＝2人だけの版、golf3＝コースが短い版、golf4＝曲がりがゆるい版、golf5＝グリーンが平らな版）
+const ROOM_PREFIX = 'webgame-golf7-'; // 通信の形が違う版とつながらないように変える（golf1＝横から見た版、golf2＝2人だけの版、golf3＝コースが短い版、golf4＝曲がりがゆるい版、golf5＝グリーンが平らな版、golf6＝曲げ打ちと木の当たりがない版）
 const MAX_PLAYERS = 4;
 
 // ===== 言葉（[日本語, English, 한국어, 中文]） =====
@@ -35,6 +35,10 @@ const D = {
   how3: ['風に流されます。池・OB は1打罰で打った場所から。バンカーとラフからは飛びにくい', 'Wind pushes the ball. Water or out of bounds = 1 penalty stroke, replay from the same spot. Sand and rough cut your distance', '바람에 밀립니다. 연못·OB는 1벌타 후 친 자리에서. 벙커·러프에서는 덜 날아갑니다', '球会被风吹偏。落水或出界罚1杆，从原处重打。沙坑和长草区打不远'],
   how5: ['グリーンには傾きがあります。流れる<b>矢印の方へ</b>ボールが曲がり、矢印が濃いほど急です。丸い印は平らなときの目安なので、曲がる分だけずらして打ちます', 'Greens are sloped. The ball breaks <b>the way the arrows flow</b>; bolder arrows are steeper. The ring assumes a flat green, so aim off to allow for the break', '그린에는 경사가 있습니다. 흐르는 <b>화살표 쪽으로</b> 공이 휘고, 진할수록 가파릅니다. 둥근 표시는 평평할 때 기준이니 휘는 만큼 빗겨 치세요', '果岭有坡度。球会<b>向箭头流动的方向</b>弯，箭头越深坡越陡。圆形标记按平地计算，请按弯曲量偏移瞄准'],
   slopeNote: ['矢印の方へ曲がる', 'Breaks along the arrows', '화살표 쪽으로 휨', '球向箭头方向弯'],
+  how6: ['左下の「曲げ」で、ボールを左右に曲げて打てます（点線が曲がって見えます。パターでは使えません）。キー A・D でも変えられます', 'Use the Curve slider (bottom left) to bend the ball left or right; the dotted line shows it. Not available with the putter. Keys A and D also work', '왼쪽 아래 "휘기"로 공을 좌우로 휘어 칠 수 있습니다(점선이 휘어 보입니다. 퍼터는 불가). A·D 키로도 변경', '用左下角的"弧线"可让球向左或向右弯（虚线会显示，推杆不可用）。也可按 A、D 键'],
+  how7: ['木に当たると跳ね返ります。低く飛ぶウッドは当たりやすく、高く上がるアイアンなら越えられることがあります', 'Balls bounce off trees. Low wood shots hit them easily; a high iron can carry over', '나무에 맞으면 튕깁니다. 낮게 나는 우드는 맞기 쉽고, 높이 뜨는 아이언은 넘길 수 있습니다', '球碰到树会弹开。木杆球路低容易撞树，铁杆球路高有时能越过'],
+  curve: ['曲げ', 'Curve', '휘기', '弧线'], straight: ['まっすぐ', 'straight', '똑바로', '直球'], toL: ['左 {p}%', 'left {p}%', '왼쪽 {p}%', '左 {p}%'], toR: ['右 {p}%', 'right {p}%', '오른쪽 {p}%', '右 {p}%'],
+  hitTree: ['木に当たった！', 'Hit a tree!', '나무에 맞았다!', '撞到树了！'],
   how4: ['PC：← → で向き、↑ ↓ で強さ、スペースで打つ。打ったあと画面を押すと早送り', 'PC: ← → direction, ↑ ↓ power, Space to hit. Tap during a shot to fast-forward', 'PC: ← → 방향, ↑ ↓ 세기, 스페이스로 치기. 공이 날 때 누르면 빨리 감기', 'PC：← → 方向，↑ ↓ 力度，空格击球。球飞行时点击可快进'],
   adSlot: ['<b>広告スペース</b>ここに広告が入ります（今は見本の枠です）', '<b>Ad space</b>An ad will go here (this is a sample slot)', '<b>광고 공간</b>여기에 광고가 들어갑니다(지금은 견본)', '<b>广告位</b>这里将放置广告（目前为示例）'],
   wood: ['ウッド', 'Wood', '우드', '木杆'], iron: ['アイアン', 'Iron', '아이언', '铁杆'], putter: ['パター', 'Putter', '퍼터', '推杆'],
@@ -115,6 +119,9 @@ const CSS = `
 #gfTurn{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);background:#13261a;color:#fff;padding:5px 16px;border-radius:99px;font-size:14px;font-weight:bold;white-space:nowrap;z-index:5}
 #gfTurn:empty{display:none}
 #gfClubs{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:6px}
+#gfCurve{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(62px + env(safe-area-inset-bottom));width:146px;box-sizing:border-box;background:rgba(255,255,255,.85);border-radius:10px;padding:5px 10px 3px;font-size:13px}
+#gfCurve div{display:flex;justify-content:space-between}
+#gfCurve input{width:100%;margin:2px 0 0;height:26px;accent-color:#1f6b35;touch-action:none;cursor:pointer;display:block}
 #gfClubs button{font:inherit;font-size:14px;border:0;border-radius:10px;padding:8px 12px;background:rgba(255,255,255,.85);color:#13261a;cursor:pointer}
 #gfClubs button.on{background:#13261a;color:#fff}
 #gfClubs button:disabled{opacity:.5}
@@ -174,6 +181,7 @@ const HTML = `
   <div class="box"><div id="gfHole"></div><div id="gfScore"></div></div>
   <div class="box" id="gfWind"></div>
 </div>
+<div id="gfCurve" hidden><div><span data-g="curve"></span><b id="gfCurveV"></b></div><input type="range" id="gfCurveR" min="-100" max="100" step="5" value="0" aria-label="Curve"></div>
 <div id="gfClubs" hidden>
   <button data-club="wood" data-g="wood"></button><button data-club="iron" data-g="iron"></button><button data-club="putter" data-g="putter"></button>
 </div>
@@ -202,7 +210,7 @@ const HTML = `
     <div class="gfRow"><button class="gfBtn sub" id="gfStartLocal" data-g="start"></button></div>
 
     <h2 data-g="howTo"></h2>
-    <ul><li data-g="how1"></li><li data-g="how2"></li><li data-g="how3"></li><li data-g="how5"></li><li data-g="how4"></li></ul>
+    <ul><li data-g="how1"></li><li data-g="how2"></li><li data-g="how3"></li><li data-g="how6"></li><li data-g="how7"></li><li data-g="how5"></li><li data-g="how4"></li></ul>
     <div class="gfAd" data-g="adSlot"></div>
   </div>
 </div>
@@ -255,6 +263,9 @@ function build() {
   $('gfRoomCancel').addEventListener('click', () => { leaveRoom(); showMenu(); });
   $('gfRoomStart').addEventListener('click', hostStart);
   root.querySelectorAll('#gfClubs button').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); setClub(b.dataset.club); }));
+  const cr = $('gfCurveR');
+  cr.addEventListener('input', () => setCurve(Math.abs(+cr.value) < 10 ? 0 : +cr.value / 100)); // 真ん中の近くは「まっすぐ」に吸いつく
+  cr.addEventListener('change', () => { paintCurve(); cr.blur(); }); // 矢印キーがねらいの操作に戻るように
   $('gfBack').addEventListener('click', (e) => { e.preventDefault(); location.hash = ''; });
   // 入力
   cv.addEventListener('pointerdown', onDown);
@@ -300,7 +311,7 @@ function myName() { return myRawName() || tr('you'); }
 function show(id) { ['gfMenu', 'gfRoom', 'gfEnd'].forEach(x => { $(x).hidden = x !== id; }); }
 function showMenu() {
   M = null; show('gfMenu');
-  $('gfHud').hidden = true; $('gfClubs').hidden = true; $('gfTurn').textContent = ''; $('gfAim').textContent = '';
+  $('gfHud').hidden = true; $('gfClubs').hidden = true; $('gfCurve').hidden = true; $('gfTurn').textContent = ''; $('gfAim').textContent = '';
   menuScene();
 }
 
@@ -327,7 +338,7 @@ function startLocalMatch(mode) {
 }
 function startMatch(mode, seed, holes, players) {
   clearTimers(); netQueue.length = 0;
-  M = { mode, seed, holes: GC.makeMatch(seed, holes), hi: -1, players: players.map(p => ({ ...p, ball: { x: 0, y: 0 }, strokes: 0, done: false, card: [], gone: false, quit: false })), turn: 0, order: players.map((p, i) => i), phase: 'idle', C: null, aim: [], again: players.map(() => false) };
+  M = { mode, seed, holes: GC.makeMatch(seed, holes), hi: -1, players: players.map(p => ({ ...p, ball: { x: 0, y: 0 }, strokes: 0, done: false, card: [], gone: false, quit: false })), turn: 0, curve: 0, order: players.map((p, i) => i), phase: 'idle', C: null, aim: [], again: players.map(() => false) };
   show(null);
   $('gfHud').hidden = false;
   startHole(0);
@@ -357,6 +368,7 @@ function beginTurn() {
   // クラブの自動選び
   const d = distToCup(p.ball), s = GC.surfAt(M.C, p.ball.x, p.ball.y);
   M.club = s === 'green' || (d < 15 && s !== 'sand' && s !== 'rough') ? 'putter' : d < 135 ? 'iron' : 'wood';
+  M.curve = 0;
   // ねらいの初期値：カップ（遠いときは道の先のフェアウェイ）の方向、だいたい届く強さ
   const a = M.aim[M.turn], t = GC.target(M.C, p.ball);
   a.ang = Math.atan2(t.y - p.ball.y, t.x - p.ball.x);
@@ -389,13 +401,13 @@ function fire(sh) {
   const p = cur();
   const from = { x: p.ball.x, y: p.ball.y };
   const r = GC.simulate(M.C, from, sh, M.C.wind, true);
-  if (M.mode === 'room') Net.send({ t: 'shot', i: M.turn, h: M.hi, n: p.strokes, club: sh.club, ang: sh.ang, pow: sh.pow, ex: r.x, ey: r.y, st: r.st });
+  if (M.mode === 'room') Net.send({ t: 'shot', i: M.turn, h: M.hi, n: p.strokes, club: sh.club, ang: sh.ang, pow: sh.pow, cv: sh.cv || 0, ex: r.x, ey: r.y, st: r.st });
   play(from, sh, r);
 }
 function play(from, sh, r) {
   M.phase = 'fly';
   M.last = sh;
-  anim = { pts: r.pts, i: 0, from, r, speed: 1.25, acc: 0, rot: cam.rot, vh: Math.max(cam.vh, sh.club === 'putter' ? 30 : 90) };
+  anim = { hits: r.hits.slice(0, 1), pts: r.pts, i: 0, from, r, speed: 1.25, acc: 0, rot: cam.rot, vh: Math.max(cam.vh, sh.club === 'putter' ? 30 : 90) };
   sfx.hit(sh.club);
   drag = null;
   paintHud();
@@ -554,6 +566,18 @@ function setClub(c) {
   M.club = c;
   paintHud();
 }
+function setCurve(v) {
+  if (!M || M.phase !== 'aim' || !isMyInput()) return;
+  M.curve = Math.round(Math.max(-1, Math.min(1, v)) * 100) / 100;
+  $('gfCurveV').textContent = curveText();
+  paintAim();
+}
+function curveText() { const p = Math.round(Math.abs(M.curve) * 100); return p ? tr(M.curve < 0 ? 'toL' : 'toR', { p }) : tr('straight'); }
+function paintCurve() {
+  const on = M && M.phase === 'aim' && isMyInput() && M.club !== 'putter';
+  $('gfCurve').hidden = !on;
+  if (on) { $('gfCurveR').value = Math.round(M.curve * 100); $('gfCurveV').textContent = curveText(); }
+}
 function screenVecToWorld(dX, dY) {
   const rx = dX, ry = -dY, c = Math.cos(cam.th), s = Math.sin(cam.th);
   return { x: rx * c + ry * s, y: -rx * s + ry * c };
@@ -578,13 +602,14 @@ function onMove(e) {
   drag.moved = true;
   paintAim();
 }
+const myShot = (a) => ({ club: M.club, ang: a.ang, pow: a.pow, cv: M.club === 'putter' ? 0 : M.curve });
 function onUp() {
   if (!drag || !M) { drag = null; return; }
   const d = drag; drag = null;
   if (M.phase !== 'aim' || !d.moved) return;
   const a = M.aim[M.turn];
   if (a.pow < 0.03) return;
-  fire({ club: M.club, ang: a.ang, pow: a.pow });
+  fire(myShot(a));
 }
 function onKey(e) {
   if (!opened || !M) return;
@@ -595,11 +620,12 @@ function onKey(e) {
   const step = e.shiftKey ? 0.2 : 1;
   const k = e.key;
   if (k === '1') setClub('wood'); else if (k === '2') setClub('iron'); else if (k === '3') setClub('putter');
+  else if (k === 'a' || k === 'A') { setCurve(M.curve - 0.1); paintCurve(); } else if (k === 'd' || k === 'D') { setCurve(M.curve + 0.1); paintCurve(); }
   else if (k === 'ArrowLeft') a.ang += step * Math.PI / 180;
   else if (k === 'ArrowRight') a.ang -= step * Math.PI / 180;
   else if (k === 'ArrowUp') a.pow = Math.min(1, a.pow + step * 0.01);
   else if (k === 'ArrowDown') a.pow = Math.max(0.01, a.pow - step * 0.01);
-  else if (k === ' ' || k === 'Enter') { sfx.unlock(); fire({ club: M.club, ang: a.ang, pow: a.pow }); }
+  else if (k === ' ' || k === 'Enter') { sfx.unlock(); fire(myShot(a)); }
   else return;
   e.preventDefault();
   paintAim();
@@ -627,6 +653,7 @@ function paintHud() {
   $('gfTurn').textContent = (M.phase === 'card' || M.phase === 'matchEnd' || M.phase === 'holeEnd') ? '' : turn;
   const mine = M.phase === 'aim' && isMyInput();
   $('gfClubs').hidden = !mine;
+  paintCurve();
   root.querySelectorAll('#gfClubs button').forEach(b => b.classList.toggle('on', b.dataset.club === M.club));
   paintAim();
 }
@@ -645,7 +672,7 @@ function paintAim() {
   if (!M || M.phase !== 'aim' || !isMyInput()) { el.textContent = ''; return; }
   const a = M.aim[M.turn], b = cur().ball;
   const s = GC.surfAt(M.C, b.x, b.y);
-  const pv = GC.preview(M.C, b, { club: M.club, ang: a.ang, pow: a.pow });
+  const pv = GC.preview(M.C, b, myShot(a));
   const d = Math.round(Math.hypot(pv.x - b.x, pv.y - b.y));
   let html = `${esc(tr('power'))} <b>${Math.round(a.pow * 100)}%</b>　${esc(tr(pv.roll ? 'rollTo' : 'carry', { d }))}`;
   const lm = GC.lieMul(s, M.club);
@@ -666,20 +693,10 @@ const SURF_RGB = { tee: [111, 208, 92], fairway: [98, 194, 79], rough: [63, 143,
 function renderCourse(C) {
   const xa = C.box.xa - 16, xb = C.box.xb + 16, ya = C.box.ya - 16, yb = C.box.yb + 16;
   const im = paintArea(C, xa, ya, xb, yb, Math.min(3, 3000 / (yb - ya), Math.sqrt(3e6 / ((yb - ya) * (xb - xa)))));
-  // OB の外側に木
-  const g = im.cv.getContext('2d'), PX = im.PX, R = GC.rng(C.seed ^ 0x9e3779b9);
+  // OB の森（ラフの木は、近づいてもぼやけないように draw で毎回描く）
+  const g = im.cv.getContext('2d'), PX = im.PX;
   const toPx = (x, y) => [(x - xa) * PX, (yb - y) * PX];
-  for (let n = 0; n < 1100; n++) {
-    // 道の横（両側と、ティー・カップの先）に置く。ほかの道の中に入る木はやめる
-    const i = Math.floor(R() * (C.n + 1)), e = i < 12 ? -1 : i > C.n - 12 ? 1 : 0;
-    const an = e ? C.A[i] + (e < 0 ? Math.PI : 0) + (R() - 0.5) * 3 : C.A[i] + (R() < 0.5 ? 1 : -1) * Math.PI / 2;
-    const o = C.obW + 3 + R() * 20, x = C.X[i] + Math.cos(an) * o, y = C.Y[i] + Math.sin(an) * o;
-    if (GC.near(C, x, y).off < C.obW + 2) continue;
-    const [px, py] = toPx(x, y), rr = (2.5 + R() * 3) * PX;
-    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(px + rr * 0.3, py + rr * 0.3, rr, 0, 7); g.fill();
-    g.fillStyle = R() < 0.5 ? '#2c6b2e' : '#25602a'; g.beginPath(); g.arc(px, py, rr, 0, 7); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(px - rr * 0.3, py - rr * 0.3, rr * 0.5, 0, 7); g.fill();
-  }
+  for (const t of C.trees) if (!t.in) { const [px, py] = toPx(t.x, t.y); drawTree(g, t, px, py, PX); }
   // ティーマーク
   g.fillStyle = '#fff';
   for (const tx of [-3, 3]) { const [px, py] = toPx(C.tee.x + tx, C.tee.y + 2); g.beginPath(); g.arc(px, py, 0.5 * PX, 0, 7); g.fill(); }
@@ -689,6 +706,29 @@ function renderCourse(C) {
   im.todo = [...C.waters, ...C.bunkers].map(e => ({ x: e.x, y: e.y, make: () => { const o = e.reach + 3; return paintArea(C, e.x - o, e.y - o, e.x + o, e.y + o, 6, true); } }));
   im.todo.push({ x: C.green.x, y: C.green.y, make: () => paintArea(C, C.green.x - q, C.green.y - q, C.green.x + q, C.green.y + q, 10), last: true });
   return im;
+}
+// 上から見た木の絵を4種類、最初に1回だけ作って使い回す（影は別の1枚）
+let treeImg = null;
+function drawTree(g, t, px, py, k) {
+  if (!treeImg) {
+    const R = GC.rng(31), S = 128;
+    const mk = (fn) => { const c = document.createElement('canvas'); c.width = c.height = S; fn(c.getContext('2d')); return c; };
+    const dab = (c, x, y, q, col) => { c.fillStyle = col; c.beginPath(); c.arc(S / 2 + x, S / 2 + y, q, 0, 7); c.fill(); };
+    treeImg = [0, 1, 2, 3].map(v => mk(c => {
+      const hue = 112 + v * 7, lobes = 9 + v;
+      for (let i = 0; i < lobes; i++) { const a = i / lobes * 6.283, d = 34 + R() * 8; dab(c, Math.cos(a) * d, Math.sin(a) * d, 15 + R() * 5, `hsl(${hue},45%,${17 + R() * 3}%)`); }
+      dab(c, 0, 0, 42, `hsl(${hue},45%,19%)`);
+      // 葉のかたまり：光の来る左上ほど明るい
+      for (let i = 0; i < 110; i++) {
+        const a = R() * 6.283, d = Math.sqrt(R()) * 48, x = Math.cos(a) * d, y = Math.sin(a) * d, li = (-x - y) / 68;
+        dab(c, x, y, 4 + R() * 5, `hsla(${hue - 6 + R() * 12},${42 + R() * 12}%,${25 + li * 11 + R() * 6}%,.75)`);
+      }
+    }));
+    treeImg.push(mk(c => { const q = c.createRadialGradient(64, 64, 30, 64, 64, 60); q.addColorStop(0, 'rgba(0,20,5,.45)'); q.addColorStop(1, 'rgba(0,20,5,0)'); c.fillStyle = q; c.fillRect(0, 0, S, S); }));
+  }
+  const s = t.r * k * 2.3, o = t.r * k * 0.4;
+  g.drawImage(treeImg[4], px - s / 2 + o, py - s / 2 + o, s, s);
+  g.drawImage(treeImg[t.v], px - s / 2, py - s / 2, s, s);
 }
 // なめらかなむら（0〜1）。草や水面の濃淡に使う
 // 32×32 マスの繰り返し模様を最初に1回だけ作っておき、あとは引くだけ（毎ピクセル計算すると遅い）
@@ -820,6 +860,7 @@ function stepAnim(dt) {
   if (!anim) return;
   anim.acc += dt * 60 * anim.speed;
   const adv = Math.floor(anim.acc); anim.acc -= adv; anim.i += adv;
+  if (anim.hits.length && anim.i >= anim.hits[0]) { anim.hits = []; sfx.tree(); toast(tr('hitTree'), 1000); }
   if (anim.i >= anim.pts.length / 3 - 1) { anim.i = anim.pts.length / 3 - 1; finishShot(); }
 }
 // 画面が裏に回って描画が止まっても試合は進める（ルーム対戦で相手を待たせないため）
@@ -903,14 +944,27 @@ function draw(now) {
   paintNext(M.img);
   drawCourse(C, M.img);
   drawSlope(C, now);
+  // ラフの木。ボールのすぐそばの木は透かす
+  const me = ballNow(M.turn);
+  for (const t of C.trees) {
+    if (!t.in) continue;
+    const [x, y] = w2s(t.x, t.y), q = t.r * k * 1.7;
+    if (x < -q || x > W + q || y < -q || y > Hh + q) continue;
+    ctx.globalAlpha = Math.hypot(me.x - t.x, me.y - t.y) < t.r + 1.5 ? 0.45 : 1;
+    drawTree(ctx, t, x, y, k);
+  }
+  ctx.globalAlpha = 1;
   drawPin(C, now);
   // 打つ前のねらい：落ちる場所までの線と印
   if (M.phase === 'aim' && isMyInput()) {
     const p = cur(), a = M.aim[M.turn];
-    const pv = GC.preview(C, p.ball, { club: M.club, ang: a.ang, pow: a.pow });
+    const pv = GC.preview(C, p.ball, myShot(a));
     const [bx, by] = w2s(p.ball.x, p.ball.y), [ex, ey] = w2s(pv.x, pv.y);
     ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.5; ctx.setLineDash([2, 7]); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(bx, by);
+    if (pv.path) for (let i = 2; i < pv.path.length; i += 2) ctx.lineTo(...w2s(pv.path[i], pv.path[i + 1]));
+    else ctx.lineTo(ex, ey);
+    ctx.stroke(); ctx.setLineDash([]);
     ctx.strokeStyle = COLORS[M.turn]; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(ex, ey, Math.max(7, 2 * k), 0, 7); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(ex - 5, ey); ctx.lineTo(ex + 5, ey); ctx.moveTo(ex, ey - 5); ctx.lineTo(ex, ey + 5); ctx.stroke();
@@ -965,6 +1019,8 @@ function drawMini() {
   const mp = (x, y) => [x0 + (x - im.xa) * s, y0 + (im.yb - y) * s];
   const [cx, cy] = mp(C.cup.x, C.cup.y);
   ctx.fillStyle = '#e8372c'; ctx.fillRect(cx - 1, cy - 8, 2, 8);
+  ctx.fillStyle = '#1d4f24';
+  for (const t of C.trees) if (t.in) { const [x, y] = mp(t.x, t.y); ctx.beginPath(); ctx.arc(x, y, Math.max(1.2, t.r * s), 0, 7); ctx.fill(); }
   M.players.forEach((p, i) => {
     if (p.done) return;
     const b = ballNow(i), [x, y] = mp(b.x, b.y);
@@ -995,6 +1051,7 @@ const sfx = (() => {
   return {
     unlock,
     hit: (club) => { if (club === 'putter') tone(900, 0.06, 'triangle', 0.15); else { noise(0.08, 0.6, 2500); tone(1400, 0.05, 'square', 0.05); } },
+    tree: () => { noise(0.18, 0.5, 1400); tone(240, 0.08, 'triangle', 0.15); },
     land: () => noise(0.1, 0.25, 400),
     cup: () => { tone(660, 0.12, 'sine', 0.2); setTimeout(() => tone(990, 0.25, 'sine', 0.2), 120); },
     splash: () => noise(0.5, 0.5, 900),
@@ -1152,12 +1209,12 @@ function leaveRoom(keepMsg) {
   if (built) paintMembers();
 }
 const num = (v) => typeof v === 'number' && isFinite(v);
-const isShot = (d) => num(d.ang) && num(d.pow) && num(d.ex) && num(d.ey) && Object.hasOwn(GC.CLUBS, d.club) && ['rest', 'holed', 'water', 'oob'].includes(d.st);
+const isShot = (d) => num(d.ang) && num(d.pow) && num(d.cv) && num(d.ex) && num(d.ey) && Object.hasOwn(GC.CLUBS, d.club) && ['rest', 'holed', 'water', 'oob'].includes(d.st);
 // ホストに届いたもの（送った人の番号はホストがつけ直して、ほかの人へ中継）
 function onGuest(g, d) {
   if (!M || M.mode !== 'room') return;
   if (d.t === 'shot' && isShot(d)) {
-    const m = { t: 'shot', i: g.idx, club: d.club, ang: d.ang, pow: d.pow, ex: d.ex, ey: d.ey, st: d.st };
+    const m = { t: 'shot', i: g.idx, club: d.club, ang: d.ang, pow: d.pow, cv: d.cv, ex: d.ex, ey: d.ey, st: d.st };
     Net.send(m, g);
     netQueue.push(m); pumpNet();
   } else if (d.t === 'again') {
@@ -1196,7 +1253,7 @@ function pumpNet() {
   }
   const d = netQueue.shift();
   const from = { x: p.ball.x, y: p.ball.y };
-  const sh = { club: d.club, ang: d.ang, pow: d.pow };
+  const sh = { club: d.club, ang: d.ang, pow: d.pow, cv: d.cv };
   const r = GC.simulate(M.C, from, sh, M.C.wind, true);
   // 計算の細かな差で結果がずれないよう、止まった場所は打った側の結果に合わせる
   if (Math.abs(r.x - d.ex) > 0.01 || Math.abs(r.y - d.ey) > 0.01 || r.st !== d.st) {
