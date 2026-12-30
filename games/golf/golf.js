@@ -5,7 +5,7 @@
 'use strict';
 const GC = window.GolfCore;
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const ROOM_PREFIX = 'webgame-golf4-'; // 通信の形が違う版とつながらないように変える（golf1＝横から見た版、golf2＝2人だけの版、golf3＝コースが短い版）
+const ROOM_PREFIX = 'webgame-golf5-'; // 通信の形が違う版とつながらないように変える（golf1＝横から見た版、golf2＝2人だけの版、golf3＝コースが短い版、golf4＝曲がりがゆるい版）
 const MAX_PLAYERS = 4;
 
 // ===== 言葉（[日本語, English, 한국어, 中文]） =====
@@ -661,17 +661,17 @@ function toast(msg, ms) {
 const SURF_RGB = { tee: [111, 208, 92], fairway: [98, 194, 79], rough: [63, 143, 58], sand: [232, 213, 155], green: [127, 220, 106], water: [47, 134, 214], oob: [38, 84, 38] };
 // 全体の絵と、近くで見てもぼやけないグリーンまわりの細かい絵の2枚
 function renderCourse(C) {
-  let xa = Infinity, xb = -Infinity;
-  for (let y = 0; y <= C.L; y += 5) { const c = C.cx(y), o = C.ob(y) + 16; xa = Math.min(xa, c - o); xb = Math.max(xb, c + o); }
-  const ya = C.yMin - 14, yb = C.yMax + 14;
-  const im = paintArea(C, xa, ya, xb, yb, Math.min(3, 3000 / (yb - ya)));
+  const xa = C.box.xa - 16, xb = C.box.xb + 16, ya = C.box.ya - 16, yb = C.box.yb + 16;
+  const im = paintArea(C, xa, ya, xb, yb, Math.min(3, 3000 / (yb - ya), Math.sqrt(3e6 / ((yb - ya) * (xb - xa)))));
   // OB の外側に木
   const g = im.cv.getContext('2d'), PX = im.PX, R = GC.rng(C.seed ^ 0x9e3779b9);
   const toPx = (x, y) => [(x - xa) * PX, (yb - y) * PX];
-  for (let n = 0; n < 900; n++) {
-    const y = C.yMin + R() * (C.yMax - C.yMin);
-    const side = R() < 0.5 ? -1 : 1;
-    const x = C.cx(y) + side * (C.ob(y) + 3 + R() * 22);
+  for (let n = 0; n < 1100; n++) {
+    // 道の横（両側と、ティー・カップの先）に置く。ほかの道の中に入る木はやめる
+    const i = Math.floor(R() * (C.n + 1)), e = i < 12 ? -1 : i > C.n - 12 ? 1 : 0;
+    const an = e ? C.A[i] + (e < 0 ? Math.PI : 0) + (R() - 0.5) * 3 : C.A[i] + (R() < 0.5 ? 1 : -1) * Math.PI / 2;
+    const o = C.obW + 3 + R() * 20, x = C.X[i] + Math.cos(an) * o, y = C.Y[i] + Math.sin(an) * o;
+    if (GC.near(C, x, y).off < C.obW + 2) continue;
     const [px, py] = toPx(x, y), rr = (2.5 + R() * 3) * PX;
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(px + rr * 0.3, py + rr * 0.3, rr, 0, 7); g.fill();
     g.fillStyle = R() < 0.5 ? '#2c6b2e' : '#25602a'; g.beginPath(); g.arc(px, py, rr, 0, 7); g.fill();
@@ -696,29 +696,26 @@ function paintArea(C, xa, ya, xb, yb, PX) {
   let prev = new Uint8Array(w).fill(255), row = new Uint8Array(w);
   for (let j = 0; j < h; j++) {
     const y = yb - (j + 0.5) / PX;
-    const outRow = y < C.yMin || y > C.yMax;
-    const c0 = C.cx(Math.min(Math.max(y, 0), C.L));
-    const fwv = (y >= 22 && y <= C.L) ? C.fw(y) : -1, obv = C.ob(y);
     const ws = C.waters.filter(e => Math.abs(y - e.y) <= Math.max(e.a, e.b));
     const bs = C.bunkers.filter(e => Math.abs(y - e.y) <= Math.max(e.a, e.b));
     const g2 = gr * gr - (y - gy) * (y - gy);
     const teeRow = y >= -2 && y <= 8;
     for (let i = 0; i < w; i++) {
       const x = xa + (i + 0.5) / PX;
-      const off = Math.abs(x - c0);
+      const q = GC.near(C, x, y);
       let k;
-      if (outRow || off > obv) k = 0;
+      if (q.off > C.obW) k = 0;
       else if (ws.length && ws.some(e => GC.inEll(e, x, y))) k = 1;
       else if (bs.length && bs.some(e => GC.inEll(e, x, y))) k = 2;
       else if ((x - gx) * (x - gx) <= g2) k = 3;
       else if (teeRow && Math.abs(x - C.tee.x) <= 4) k = 4;
-      else if (off <= fwv) k = 5;
+      else if (q.off <= C.fw(q.s)) k = 5;
       else k = 6;
       row[i] = k;
       const rgb = RGB[k];
       const nz = (((i * 73856093) ^ (j * 19349663)) >>> 0) % 1000 / 1000;
       let m = 1;
-      if (k === 5) m = Math.floor(y / 8) % 2 ? 0.94 : 1.02;
+      if (k === 5) m = Math.floor(q.s / 8) % 2 ? 0.94 : 1.02;
       else if (k === 3) m = Math.floor((x + y) / 3) % 2 ? 0.96 : 1.02;
       else if (k === 6 || k === 0) m = 0.93 + nz * 0.1;
       else if (k === 2) m = 0.95 + nz * 0.07;
@@ -802,8 +799,8 @@ let menuC = null, menuImg = null;
 function menuScene() { menuC = GC.makeHole(20261209, 8); menuImg = renderCourse(menuC); }
 function drawMenuBg(now) {
   if (!menuC) menuScene();
-  const t = (now / 1000 * 8) % (menuC.L + 40) - 20;
-  cam = { x: menuC.cx(clamp(t, 0, menuC.L)), y: t, vh: 120, rot: Math.PI / 2, th: 0 };
+  const t = (now / 1000 * 4) % menuC.n, i = Math.floor(t), f = t - i, mix = (T) => T[i] + (T[i + 1] - T[i]) * f;
+  cam = { x: mix(menuC.X), y: mix(menuC.Y), vh: 120, rot: Math.PI / 2, th: 0 };
   drawCourse(menuC, menuImg);
   drawPin(menuC, now);
 }
@@ -892,7 +889,7 @@ function draw(now) {
 // 右下の全体図（回さない。ティーが下、カップが上）
 function drawMini() {
   const C = M.C, im = M.img;
-  const h = Math.min(200, Hh * 0.32), w = h * im.cv.width / im.cv.height;
+  const h = Math.min(200, Hh * 0.32, Math.min(170, W * 0.36) * im.cv.height / im.cv.width), w = h * im.cv.width / im.cv.height;
   const x0 = W - w - 12, y0 = Hh - h - (W < 560 ? 112 : 64);
   ctx.globalAlpha = 0.92;
   ctx.drawImage(im.cv, x0, y0, w, h);

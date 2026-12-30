@@ -46,78 +46,92 @@ function lieMul(surf, club) {
 }
 
 // ===== コース（1ホール）をつくる =====
-// 1ホール 7〜10 打が目安の長いコース。フェアウェイは曲がりくねった帯（中心線 cx(y)）、グリーンは円、バンカー・池は楕円
-// 幅は道に直角に測った値を決め、斜めの所では横に q(y) 倍して使う（fw(y)・ob(y) は横に測った半分の幅）
-const LEN = { 7: [640, 720], 8: [770, 850], 9: [890, 980] }; // 道のりの長さ（m）
+// 1ホール 7〜10 打が目安の長いコース。道は 90〜165 m ごとに大きく曲がる（直角や、少し戻る向きもある）
+// 道は STEP m ごとの点の列 X,Y。グリーンは円、バンカー・池は楕円
+const LEN = { 7: [700, 780], 8: [830, 920], 9: [960, 1060] }; // 道のりの長さ（m）
+const STEP = 2, OB_W = 68, CELL = 4;
+// 道の形：曲がる角ごとに向きを決め、なめらかに向きを変えながら進む
+function makePath(R, S) {
+  const n = Math.round(S / STEP);
+  for (let t = 0; ; t++) {
+    const X = [0], Y = [0], A = [], corners = [];
+    let want = Math.PI / 2 + (R() - 0.5) * 0.5, a = want, side = R() < 0.5 ? -1 : 1, next = 95 + R() * 45;
+    const wp = R() * 6.28, wl = 28 + R() * 12;
+    for (let i = 0; i < n; i++) {
+      const d = i * STEP;
+      if (d >= next && S - d > 70) {
+        // 40〜105度 曲がる。だいたい左右交互。奥の向きから 115度 より外れない
+        let turn = side * (0.7 + R() * 1.13);
+        if (Math.abs(want + turn - Math.PI / 2) > 2) turn = -turn;
+        want += turn; side = turn > 0 ? -1 : 1;
+        if (R() < 0.25) side = -side;
+        corners.push({ i: Math.min(n - 1, i + Math.round(Math.abs(turn) * 21 / STEP)), side: turn > 0 ? -1 : 1 });
+        next = d + 90 + R() * 75;
+      }
+      a += Math.max(-STEP / 42, Math.min(STEP / 42, want - a)); // 曲がりの半径 42 m
+      const h = a + 0.16 * Math.sin(d / wl + wp);               // 小さなうねり
+      A.push(h);
+      X.push(X[i] + Math.cos(h) * STEP); Y.push(Y[i] + Math.sin(h) * STEP);
+    }
+    A.push(A[n - 1]);
+    // 道どうしが近すぎる（となりの道へ近道できる）形・横に広すぎる形は作り直す
+    let ok = Math.max(...X) - Math.min(...X) < 480;
+    for (let i = 0; ok && i <= n; i += 4) for (let k = i + 190 / STEP; k <= n; k += 4) if (Math.hypot(X[i] - X[k], Y[i] - Y[k]) < 138) { ok = false; break; }
+    if (ok || t > 300) return { X, Y, A, n, corners };
+  }
+}
 function makeHole(seed, par) {
   const R = rng(seed);
   const between = (a, b) => a + R() * (b - a);
-  const S = between(...(LEN[par] || LEN[8]));
-  // 中心線：大きな曲がり＋小さなうねり。ティー（y=0）で x=0
-  let a1 = between(65, 110); const w1 = between(1.4, 2.4) * Math.PI, p1 = R() * Math.PI * 2;
-  let a2 = between(8, 20); const w2 = between(3, 4.5) * Math.PI, p2 = R() * Math.PI * 2;
-  const raw = (t) => a1 * Math.sin(p1 + w1 * t) + a2 * Math.sin(p2 + w2 * t);
-  // 道のりが S になるように、縦の長さ L を決める
-  let L = S;
-  for (let k = 0; k < 10; k++) {
-    let len = 0, top = 0;
-    for (let i = 0; i < 200; i++) { const dx = raw((i + 1) / 200) - raw(i / 200); len += Math.hypot(L / 200, dx); top = Math.max(top, Math.abs(dx) / (L / 200)); }
-    L *= S / len;
-    if (top > 1.3) { a1 *= 1.3 / top; a2 *= 1.3 / top; } // 曲がりが急すぎると、近道だけで終わってしまう
-  }
-  L = Math.round(L);
-  // 1m ごとの表：中心線 X、道に直角な幅を横幅に直す倍率 Q、カップまでの道のり D
-  const X = [], Q = [], D = [];
-  for (let y = 0; y <= L; y++) X.push(raw(y / L) - raw(0));
-  for (let y = 0; y <= L; y++) { const a = Math.max(0, y - 2), b = Math.min(L, y + 2); Q.push(Math.hypot(1, (X[b] - X[a]) / (b - a))); }
-  D[L] = 0;
-  for (let y = L - 1; y >= 0; y--) D[y] = D[y + 1] + Math.hypot(1, X[y + 1] - X[y]);
-  const at = (T, y) => { const v = Math.min(Math.max(y, 0), L), i = Math.min(L - 1, Math.floor(v)); return T[i] + (T[i + 1] - T[i]) * (v - i); };
+  const { X, Y, A, n, corners } = makePath(R, between(...(LEN[par] || LEN[8])));
+  const S = n * STEP;
   const fw0 = between(13, 17), fp = R() * 6.28;
   const C = {
-    par, L, seed, len: Math.round(D[0]),
+    par, seed, len: S, n, X, Y, A,
     tee: { x: 0, y: 4 },
-    cup: { x: X[L], y: L },
+    cup: { x: X[n], y: Y[n] },
     greenR: between(12, 16),
-    obW: 68,
-    yMin: -25, yMax: L + 45,
+    obW: OB_W,
+    box: { xa: Math.min(...X) - OB_W, xb: Math.max(...X) + OB_W, ya: Math.min(...Y) - OB_W, yb: Math.max(...Y) + OB_W },
     bunkers: [], waters: [],
-    cx: (y) => at(X, y),
-    fw: (y) => fw0 * (0.85 + 0.3 * Math.sin(y / 41 + fp)) * at(Q, y),
-    ob: (y) => 68 * at(Q, y),
-    rem: (y) => at(D, y),
+    fw: (s) => (s < 22 ? -1 : fw0 * (0.85 + 0.3 * Math.sin(s / 41 + fp))), // フェアウェイの半分の幅
   };
+  // 一番近い道の点を CELL m のマスごとに覚えておく（使うときに計算）
+  C.gw = Math.ceil((C.box.xb - C.box.xa) / CELL) + 1;
+  C.grid = new Int16Array(C.gw * (Math.ceil((C.box.yb - C.box.ya) / CELL) + 1)).fill(-1);
   // グリーンの中心（カップは真ん中とは限らない）
   const ga = R() * Math.PI * 2, gd = R() * C.greenR * 0.5;
-  const gc = C.green = { x: C.cup.x + Math.cos(ga) * gd, y: L + Math.sin(ga) * gd };
+  const gc = C.green = { x: C.cup.x + Math.cos(ga) * gd, y: C.cup.y + Math.sin(ga) * gd };
   const farFrom = (x, y, r) => Math.hypot(x - C.tee.x, y - C.tee.y) > 28 + r && Math.hypot(x - gc.x, y - gc.y) > C.greenR + r + 3;
-  // 道の途中のしかけ：100〜140 m ごとに1か所
-  const yOf = (d) => { let y = 0; while (y < L && D[y] > d) y++; return y; }; // カップまでの道のりが d の所
-  const dir = (y) => { const a = Math.max(0, y - 3), b = Math.min(L, y + 3); return Math.atan2(b - a, X[b] - X[a]); }; // 道の向き
+  // i＝道の点、o＝道から右へのずれ
+  const put = (list, i, o, a, b, rot) => {
+    const x = X[i] + Math.sin(A[i]) * o, y = Y[i] - Math.cos(A[i]) * o;
+    if (farFrom(x, y, Math.max(a, b))) list.push({ x, y, a, b, r: A[i] + rot });
+  };
+  // 曲がり角：内側（近道したい所）に池かバンカー
+  for (const c of corners) {
+    const half = C.fw(c.i * STEP);
+    if (R() < 0.6) put(C.waters, c.i, c.side * (half + between(16, 22)), between(13, 21), between(10, 14), 0);
+    else for (const k of [-6, 6]) put(C.bunkers, Math.max(0, Math.min(n, c.i + k)), c.side * (half + between(3, 12)), between(6, 10), between(4, 6), between(-0.4, 0.4));
+  }
+  // 道の途中のしかけ：110〜160 m ごとに1か所
   let prev = '';
-  for (let d = D[0] - between(75, 110); d > 60; d -= between(100, 140)) {
-    const y = yOf(d), th = dir(y), nx = Math.sin(th), ny = -Math.cos(th); // n＝道に直角（右）
-    const half = C.fw(y) / at(Q, y), side = R() < 0.5 ? -1 : 1;
-    const u = R();
-    const kind = u < 0.42 && prev !== 'cross' ? 'cross' : u < 0.7 ? 'side' : 'sand';
+  for (let s = between(75, 110); s < S - 60; s += between(110, 160)) {
+    const i = Math.round(s / STEP), half = C.fw(s), side = R() < 0.5 ? -1 : 1, u = R();
+    const kind = u < 0.38 && prev !== 'cross' ? 'cross' : u < 0.6 ? 'side' : 'sand';
     prev = kind;
-    const put = (list, o, a, b, rot) => {
-      const x = X[y] + nx * o, yy = y + ny * o;
-      if (farFrom(x, yy, Math.max(a, b))) list.push({ x, y: yy, a, b, r: rot });
-    };
-    if (kind === 'cross') put(C.waters, between(-6, 6), half + between(8, 22), between(9, 17), th - Math.PI / 2); // 道を横切る池
+    if (kind === 'cross') put(C.waters, i, between(-6, 6), half + between(6, 16), between(8, 14), Math.PI / 2); // 道を横切る池
     else if (kind === 'side') { // 横から食いこむ池と、反対側のバンカー
-      const w = between(12, 20);
-      put(C.waters, side * (half + w * 0.45), between(20, 34), w, th);
-      put(C.bunkers, -side * (half + 1), between(7, 12), between(3.5, 5.5), th);
+      const w = between(10, 16);
+      put(C.waters, i, side * (half + w * 0.45), between(16, 26), w, 0);
+      put(C.bunkers, i, -side * (half + 1), between(7, 12), between(3.5, 5.5), 0);
     } else { // 両側のバンカー（真ん中が狭い）
-      put(C.bunkers, side * half * 0.75, between(8, 13), between(4, 6.5), th);
-      put(C.bunkers, -side * (half + 1), between(7, 12), between(4, 6), th + between(-0.3, 0.3));
-      if (R() < 0.5) put(C.bunkers, side * half * 2, between(6, 10), between(4, 6), th);
+      put(C.bunkers, i, side * half * 0.75, between(8, 13), between(4, 6.5), 0);
+      put(C.bunkers, i, -side * (half + 1), between(7, 12), between(4, 6), between(-0.3, 0.3));
     }
   }
   // グリーンのまわり：バンカー3〜4（手前側が多い）、半分の確率で横に池
-  const back = dir(L) + Math.PI, gN = 3 + (R() < 0.5 ? 1 : 0);
+  const back = A[n] + Math.PI, gN = 3 + (R() < 0.5 ? 1 : 0);
   for (let k = 0; k < gN; k++) {
     const an = back + (k - (gN - 1) / 2) * 1.15 + between(-0.25, 0.25);
     const b = between(3, 4.5), dd = C.greenR + b;
@@ -132,15 +146,39 @@ function makeHole(seed, par) {
   C.wind = { x: Math.cos(wa) * ws, y: Math.sin(wa) * ws, s: ws };
   return C;
 }
+// 道からの離れ（off）と、道に沿った位置（s：ティーからの m）。返す入れ物は使い回す
+const NEAR = { off: 0, s: 0 };
+function near(C, x, y) {
+  const { X, Y, n, box } = C;
+  if (x < box.xa || x > box.xb || y < box.ya || y > box.yb) { NEAR.off = 999; NEAR.s = 0; return NEAR; }
+  const gx = Math.floor((x - box.xa) / CELL), gy = Math.floor((y - box.ya) / CELL), g = gy * C.gw + gx;
+  let k = C.grid[g];
+  if (k < 0) {
+    const mx = box.xa + (gx + 0.5) * CELL, my = box.ya + (gy + 0.5) * CELL;
+    let bd = Infinity;
+    for (let i = 0; i <= n; i++) { const dx = X[i] - mx, dy = Y[i] - my, d = dx * dx + dy * dy; if (d < bd) { bd = d; k = i; } }
+    C.grid[g] = k;
+  }
+  let best = Infinity, bs = 0;
+  for (let i = Math.max(0, k - 3), e = Math.min(n - 1, k + 2); i <= e; i++) {
+    const ex = X[i + 1] - X[i], ey = Y[i + 1] - Y[i], px = x - X[i], py = y - Y[i];
+    const t = Math.max(0, Math.min(1, (px * ex + py * ey) / (STEP * STEP)));
+    const dx = px - ex * t, dy = py - ey * t, d = dx * dx + dy * dy;
+    if (d < best) { best = d; bs = (i + t) * STEP; }
+  }
+  NEAR.off = Math.sqrt(best); NEAR.s = bs;
+  return NEAR;
+}
 // カップまでの残り（コースに沿った道のり。近くではまっすぐの距離）
-function remain(C, x, y) { return Math.max(Math.hypot(C.cup.x - x, C.cup.y - y), C.rem(y)); }
-// 次にねらう場所：カップが届く距離ならカップ、遠ければ道の先のフェアウェイ
+function remain(C, x, y) { return Math.max(Math.hypot(C.cup.x - x, C.cup.y - y), C.len - near(C, x, y).s); }
+// 次にねらう場所：カップが届く距離ならカップ、遠ければ道の先のフェアウェイ（角を大きく飛びこす近道はすすめない）
 function target(C, b) {
   const REACH = 150;
-  if (Math.hypot(C.cup.x - b.x, C.cup.y - b.y) <= REACH) return C.cup;
+  const s0 = near(C, b.x, b.y).s, left = C.len - s0;
+  if (Math.hypot(C.cup.x - b.x, C.cup.y - b.y) <= REACH && left < REACH * 1.15) return C.cup;
   let far = null;
-  for (let y = Math.min(C.L, Math.floor(b.y + REACH)); y > b.y + 10; y -= 2) {
-    const x = C.cx(y);
+  for (let i = Math.min(C.n, Math.floor((s0 + REACH * 1.05) / STEP)); i * STEP > s0 + 10; i--) {
+    const x = C.X[i], y = C.Y[i];
     if (Math.hypot(x - b.x, y - b.y) > REACH) continue;
     if (!far) far = { x, y };
     if (surfAt(C, x, y) === 'fairway') return { x, y };
@@ -153,16 +191,13 @@ function inEll(e, x, y) {
   return u * u + v * v <= 1;
 }
 function surfAt(C, x, y) {
-  if (y < C.yMin || y > C.yMax) return 'oob';
-  const cy = Math.min(Math.max(y, 0), C.L);
-  const off = Math.abs(x - C.cx(cy));
-  if (off > C.ob(cy)) return 'oob';
+  const q = near(C, x, y);
+  if (q.off > OB_W) return 'oob';
   for (const w of C.waters) if (inEll(w, x, y)) return 'water';
   for (const b of C.bunkers) if (inEll(b, x, y)) return 'sand';
   if (Math.hypot(x - C.green.x, y - C.green.y) <= C.greenR) return 'green';
   if (Math.abs(x - C.tee.x) <= 4 && y >= -2 && y <= 8) return 'tee';
-  if (y >= 22 && y <= C.L && off <= C.fw(y)) return 'fairway';
-  return 'rough';
+  return q.off <= C.fw(q.s) ? 'fairway' : 'rough';
 }
 
 // ===== ボールの物理 =====
@@ -307,5 +342,5 @@ function makeMatch(seed, holes) {
   return list;
 }
 
-window.GolfCore = { rng, hashStr, SURF, CLUBS, CLUB_ORDER, lieMul, makeHole, remain, target, surfAt, inEll, simulate, preview, aiShot, AI_LEVELS, makeMatch };
+window.GolfCore = { rng, hashStr, SURF, CLUBS, CLUB_ORDER, lieMul, makeHole, near, remain, target, surfAt, inEll, simulate, preview, aiShot, AI_LEVELS, makeMatch };
 })();
