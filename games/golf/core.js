@@ -108,7 +108,7 @@ function makeHole(seed, par) {
   const between = (a, b) => a + R() * (b - a);
   const { X, Y, A, n, corners } = makePath(R, between(...(LEN[par] || LEN[8])));
   const S = n * STEP;
-  const fw0 = between(13, 17), fp = R() * 6.28;
+  const fw0 = between(21, 27), fp = R() * 6.28;
   const C = {
     par, seed, len: S, n, X, Y, A,
     tee: { x: 0, y: 4 },
