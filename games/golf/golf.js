@@ -641,11 +641,12 @@ function screenVecToWorld(dX, dY) {
 }
 // 画面のスクロール：pan＝カメラをずらした量（m）。打つ・番が変わる・「ボールへ戻る」で 0 に戻る
 let pan = { x: 0, y: 0 }, tipped = false;
+const PAN_GAIN = 1.3; // スクロールの感度（指の動きの何倍動くか）
 const GRAB = 80; // ボールからこの近さ（px）で押したら「ねらう」、それ以外は「スクロール」
 const canPan = () => !!(M && M.C && !anim && (M.phase === 'aim' || M.phase === 'wait'));
 function resetPan() { pan = { x: 0, y: 0 }; $('gfToBall').hidden = true; }
 function panBy(dX, dY) { // dX,dY：指が動いた量（px）
-  const v = screenVecToWorld(dX, dY), k = Hh / cam.vh, t = camTarget(true), C = M.C;
+  const v = screenVecToWorld(dX * PAN_GAIN, dY * PAN_GAIN), k = Hh / cam.vh, t = camTarget(true), C = M.C;
   // 画面の真ん中がコースの道から離れすぎないように（何もない森で迷わない）
   const nearest = (x, y) => { let b = 0, d = 1e9; for (let i = 0; i <= C.n; i++) { const q = Math.hypot(C.X[i] - x, C.Y[i] - y); if (q < d) { d = q; b = i; } } return [b, d]; };
   let x = t.x + pan.x - v.x / k, y = t.y + pan.y - v.y / k;
