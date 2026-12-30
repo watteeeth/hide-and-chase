@@ -31,11 +31,14 @@ const D = {
   hit: ['打つ', 'Hit', '치기', '击球'],
   start: ['スタート', 'Start', '시작', '开始'],
   howTo: ['遊び方', 'How to play', '플레이 방법', '玩法'],
-  how1: ['画面のどこかを押して、打ちたい方向と<b>反対</b>に引っぱってねらいます（パチンコと同じ）。引く長さが強さ。離してもまだ打たないので、曲げやクラブを直したり、引っぱり直したりして、<b>「打つ」</b>を押します。丸い印が落ちる場所の目安（風は入っていません）', 'Press anywhere, pull <b>away</b> from where you want to hit, like a slingshot, to aim. Longer pull = more power. Letting go does not hit yet: adjust the curve or club, or pull again, then press <b>Hit</b>. The ring shows roughly where it lands (wind not included)', '아무 곳이나 누르고 치고 싶은 방향의 <b>반대</b>로 당겨서 겨냥합니다(새총처럼). 길게 당길수록 강하게. 손을 떼도 아직 치지 않으니 휘기나 클럽을 바꾸거나 다시 당긴 뒤 <b>치기</b>를 누르세요', '按住屏幕任意处，向想打方向的<b>反方向</b>拉来瞄准（像弹弓一样）。拉得越长力量越大。松手后还不会击球，可以调整弧线、球杆或重新拉，然后按<b>击球</b>'],
+  how1: ['<b>ボールのあたり</b>を押して、打ちたい方向と<b>反対</b>に引っぱってねらいます（パチンコと同じ）。引く長さが強さ。離してもまだ打たないので、曲げやクラブを直したり、引っぱり直したりして、<b>「打つ」</b>を押します。丸い印が落ちる場所の目安（風は入っていません）', 'Press <b>near the ball</b>, pull <b>away</b> from where you want to hit, like a slingshot, to aim. Longer pull = more power. Letting go does not hit yet: adjust the curve or club, or pull again, then press <b>Hit</b>. The ring shows roughly where it lands (wind not included)', '<b>공 근처</b>를 누르고 치고 싶은 방향의 <b>반대</b>로 당겨서 겨냥합니다(새총처럼). 길게 당길수록 강하게. 손을 떼도 아직 치지 않으니 휘기나 클럽을 바꾸거나 다시 당긴 뒤 <b>치기</b>를 누르세요', '按住<b>球附近</b>，向想打方向的<b>反方向</b>拉来瞄准（像弹弓一样）。拉得越长力量越大。松手后还不会击球，可以调整弧线、球杆或重新拉，然后按<b>击球</b>'],
   how2: ['クラブ：ウッド＝遠くへ　アイアン＝ねらって　パター＝転がす（グリーンで）。キー 1・2・3 でも切り替え', 'Clubs: Wood = long, Iron = accurate, Putter = roll (on the green). Keys 1, 2, 3 also switch', '클럽: 우드 = 멀리, 아이언 = 정확하게, 퍼터 = 굴리기(그린에서). 1·2·3 키로도 변경', '球杆：木杆＝远距离，铁杆＝精准，推杆＝滚动（在果岭上）。也可按 1、2、3 切换'],
   how3: ['風に流されます。池・OB は1打罰で打った場所から。バンカーとラフからは飛びにくい', 'Wind pushes the ball. Water or out of bounds = 1 penalty stroke, replay from the same spot. Sand and rough cut your distance', '바람에 밀립니다. 연못·OB는 1벌타 후 친 자리에서. 벙커·러프에서는 덜 날아갑니다', '球会被风吹偏。落水或出界罚1杆，从原处重打。沙坑和长草区打不远'],
   how5: ['グリーンには傾きがあります。ボールは<b>「高」から「低」の方へ</b>曲がり、線の間がせまく、色が赤いほど急です。丸い印は平らなときの目安なので、曲がる分だけずらして打ちます。カップまで160mより近いと「傾きを見る」で、坂の向きと勾配を詳しく見られます', 'Greens are sloped. The ball breaks <b>from High toward Low</b>; closer lines and redder colour mean steeper. The ring assumes a flat green, so aim off to allow for the break. Within 160 m of the cup, tap View slope for a detailed map', '그린에는 경사가 있습니다. 공은 <b>"높음"에서 "낮음" 쪽으로</b> 휘고, 선이 촘촘하고 붉을수록 가파릅니다. 둥근 표시는 평평할 때 기준이니 휘는 만큼 빗겨 치세요. 컵까지 160m 안쪽이면 "경사 보기"로 자세히 볼 수 있습니다', '果岭有坡度。球会<b>从“高”向“低”</b>弯，线越密、颜色越红，坡越陡。圆形标记按平地计算，请按弯曲量偏移瞄准。距球洞160米以内可点击“查看坡度”查看详情'],
   slopeNote: ['「低」の方へ曲がる・線がせまいほど急', 'Breaks toward Low; closer lines = steeper', '"낮음" 쪽으로 휨·선이 촘촘할수록 급함', '球向“低”的方向弯·线越密越陡'],
+  toBall: ['ボールへ戻る', 'Back to ball', '공으로 돌아가기', '回到球'],
+  pullTip: ['ねらうときはボールから引っぱる', 'To aim, pull from the ball', '조준은 공에서 당기기', '瞄准时从球开始拉'],
+  how8: ['ボールから離れた所をなぞると、画面が動いてコースの先を見られます。「ボールへ戻る」で元の場所へ（PC はマウスのホイールでも動きます）', 'Drag away from the ball to scroll around the course. Tap Back to ball to return (on PC the mouse wheel also scrolls)', '공에서 떨어진 곳을 끌면 화면이 움직여 코스 앞쪽을 볼 수 있습니다. "공으로 돌아가기"로 돌아옵니다(PC는 마우스 휠도 가능)', '在远离球的地方拖动可滚动画面查看球场，点“回到球”返回（电脑也可用鼠标滚轮）'],
   slopeBtn: ['傾きを見る', 'View slope', '경사 보기', '查看坡度'],
   slopeTitle: ['グリーンの傾き', 'Green slope', '그린 경사', '果岭坡度'],
   slopeHelp: ['線は高さ10cmごと。間がせまく、色が赤いほど急です。ボールは「高」から「低」の方へ流れます。勾配 3% は 1m で 3cm の坂です', 'Each line is 10 cm of height. Closer lines and redder colour mean steeper. The ball drifts from High to Low. A 3% grade drops 3 cm per metre', '선은 높이 10cm마다. 촘촘하고 붉을수록 급합니다. 공은 "높음"에서 "낮음" 쪽으로 흐릅니다. 3%는 1m에 3cm입니다', '每条线代表 10 厘米高度。线越密、颜色越红越陡。球会从“高”流向“低”。3% 即每米 3 厘米'],
@@ -139,6 +142,7 @@ const CSS = `
 #gfClubs button:disabled{opacity:.5}
 #gfHit{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));width:min(130px,max(66px,calc(100vw - 260px)));font:inherit;font-size:19px;font-weight:bold;line-height:24px;border:0;border-radius:10px;padding:9px 4px;background:#c74700;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);touch-action:manipulation}
 #gfHit[hidden]{display:none}
+#gfToBall{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(130px + env(safe-area-inset-bottom));font:inherit;font-size:15px;font-weight:bold;border:0;border-radius:10px;padding:10px 14px;background:#13261a;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #gfSlopeBtn{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(130px + env(safe-area-inset-bottom));font:inherit;font-size:15px;font-weight:bold;border:0;border-radius:10px;padding:10px 14px;background:#13261a;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #gfSlopeBtn[hidden]{display:none}
 #gfSlope .gfPanel{max-width:420px;padding:14px}
@@ -211,6 +215,7 @@ const HTML = `
   <button data-club="wood" data-g="wood"></button><button data-club="iron" data-g="iron"></button><button data-club="putter" data-g="putter"></button>
 </div>
 <button id="gfSlopeBtn" data-g="slopeBtn" hidden></button>
+<button id="gfToBall" data-g="toBall" hidden></button>
 <button id="gfHit" data-g="hit" hidden></button>
 <div id="gfAim"></div>
 <div id="gfToast"></div>
@@ -237,7 +242,7 @@ const HTML = `
     <div class="gfRow"><button class="gfBtn sub" id="gfStartLocal" data-g="start"></button></div>
 
     <h2 data-g="howTo"></h2>
-    <ul><li data-g="how1"></li><li data-g="how2"></li><li data-g="how3"></li><li data-g="how6"></li><li data-g="how7"></li><li data-g="how5"></li><li data-g="how4"></li></ul>
+    <ul><li data-g="how1"></li><li data-g="how8"></li><li data-g="how2"></li><li data-g="how3"></li><li data-g="how6"></li><li data-g="how7"></li><li data-g="how5"></li><li data-g="how4"></li></ul>
     <div class="gfAd" data-g="adSlot"></div>
   </div>
 </div>
@@ -314,6 +319,10 @@ function build() {
   $('gfBack').addEventListener('click', (e) => { e.preventDefault(); location.hash = ''; });
   // 入力
   cv.addEventListener('pointerdown', onDown);
+  // 払った直後のタップ（「打つ」など）をブラウザが無視することがあるので、ブラウザ側のスクロール判定を止める
+  for (const t of ['touchstart', 'touchmove', 'touchend']) cv.addEventListener(t, (e) => { if (M && e.cancelable) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { if (!canPan() || drag) return; e.preventDefault(); const u = e.deltaMode ? 30 : 1; panBy(-e.deltaX * u, -e.deltaY * u); }, { passive: false });
+  $('gfToBall').onclick = () => { resetPan(); };
   addEventListener('pointermove', onMove);
   addEventListener('pointerup', onUp);
   addEventListener('pointercancel', onUp);
@@ -356,7 +365,7 @@ function myName() { return myRawName() || tr('you'); }
 
 function show(id) { closeSlope(); $('gfSlopeBtn').hidden = $('gfHit').hidden = true; ['gfMenu', 'gfRoom', 'gfEnd'].forEach(x => { $(x).hidden = x !== id; }); }
 function showMenu() {
-  M = null; show('gfMenu');
+  M = null; resetPan(); show('gfMenu');
   $('gfHud').hidden = true; $('gfClubs').hidden = true; $('gfCurve').hidden = true; $('gfTurn').textContent = ''; $('gfAim').textContent = ''; $('gfHit').hidden = true;
   menuScene();
 }
@@ -410,6 +419,7 @@ function isMyInput() { const k = cur().kind; return k === 'me' || k === 'local';
 
 function beginTurn() {
   if (!M) return;
+  resetPan();
   const p = cur();
   // クラブの自動選び
   const d = distToCup(p.ball), s = GC.surfAt(M.C, p.ball.x, p.ball.y);
@@ -456,7 +466,7 @@ function play(from, sh, r) {
   M.last = sh;
   anim = { hits: r.hits.slice(0, 1), pts: r.pts, i: 0, from, r, speed: 1.25, acc: 0, rot: cam.rot, vh: Math.max(cam.vh, sh.club === 'putter' ? 30 : 90) };
   sfx.hit(sh.club);
-  drag = null;
+  drag = null; resetPan();
   paintHud();
 }
 function finishShot() {
@@ -629,16 +639,46 @@ function screenVecToWorld(dX, dY) {
   const rx = dX, ry = -dY, c = Math.cos(cam.th), s = Math.sin(cam.th);
   return { x: rx * c + ry * s, y: -rx * s + ry * c };
 }
+// 画面のスクロール：pan＝カメラをずらした量（m）。打つ・番が変わる・「ボールへ戻る」で 0 に戻る
+let pan = { x: 0, y: 0 }, tipped = false;
+const GRAB = 80; // ボールからこの近さ（px）で押したら「ねらう」、それ以外は「スクロール」
+const canPan = () => !!(M && M.C && !anim && (M.phase === 'aim' || M.phase === 'wait'));
+function resetPan() { pan = { x: 0, y: 0 }; $('gfToBall').hidden = true; }
+function panBy(dX, dY) { // dX,dY：指が動いた量（px）
+  const v = screenVecToWorld(dX, dY), k = Hh / cam.vh, t = camTarget(true), C = M.C;
+  // 画面の真ん中がコースの道から離れすぎないように（何もない森で迷わない）
+  const nearest = (x, y) => { let b = 0, d = 1e9; for (let i = 0; i <= C.n; i++) { const q = Math.hypot(C.X[i] - x, C.Y[i] - y); if (q < d) { d = q; b = i; } } return [b, d]; };
+  let x = t.x + pan.x - v.x / k, y = t.y + pan.y - v.y / k;
+  const [i, d] = nearest(x, y), lim = Math.max(40, nearest(t.x, t.y)[1]);
+  if (d > lim) { x = C.X[i] + (x - C.X[i]) * lim / d; y = C.Y[i] + (y - C.Y[i]) * lim / d; }
+  const nx = x - t.x, ny = y - t.y;
+  cam.x += nx - pan.x; cam.y += ny - pan.y; pan = { x: nx, y: ny };
+  $('gfToBall').hidden = Math.hypot(nx, ny) * k < 40;
+}
 function onDown(e) {
   sfx.unlock();
   if (!M) return;
   if (M.phase === 'fly' && anim) { anim.speed = anim.speed > 2 ? 1.25 : 4; return; }
-  if (M.phase !== 'aim' || !isMyInput() || drag) return;
+  if (drag || !canPan()) return;
+  const r = cv.getBoundingClientRect(), b = cur().ball, [bx, by] = w2s(b.x, b.y);
+  if (M.phase !== 'aim' || !isMyInput() || Math.hypot(e.clientX - r.left - bx, e.clientY - r.top - by) > GRAB) {
+    drag = { pan: true, x: e.clientX, y: e.clientY, id: e.pointerId, far: 0 };
+    return;
+  }
   const a = M.aim[M.turn];
   drag = { x: e.clientX, y: e.clientY, id: e.pointerId, ang: a.ang, pow: a.pow };
 }
 function onMove(e) {
-  if (!drag || !M || M.phase !== 'aim' || e.pointerId !== drag.id) return;
+  if (!drag || !M || e.pointerId !== drag.id) return;
+  if (drag.pan) {
+    if (!canPan()) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY; drag.far += Math.hypot(dx, dy);
+    panBy(dx, dy);
+    if (!tipped && drag.far > 60 && M.phase === 'aim' && isMyInput()) { tipped = true; toast(tr('pullTip'), 2000); }
+    return;
+  }
+  if (M.phase !== 'aim') return;
   const dX = drag.x - e.clientX, dY = drag.y - e.clientY; // 引いた向きの反対＝打つ向き
   const len = Math.hypot(dX, dY);
   const full = Math.min(W, Hh) * 0.38;
@@ -659,6 +699,7 @@ const myShot = (a) => ({ club: M.club, ang: a.ang, pow: a.pow, cv: M.club === 'p
 function onUp(e) {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
+  if (d.pan) return;
   if (!M || M.phase !== 'aim' || !isMyInput()) return;
   if (d.moved) M.aim[M.turn].set = true;
   paintAim();
@@ -996,7 +1037,7 @@ function ballNow(i) {
   return { x: p.ball.x, y: p.ball.y, z: 0 };
 }
 let camT = {};
-function camTarget() {
+function camTarget(base) { // base：スクロールの分を入れない
   const C = M.C, b = ballNow(M.turn);
   if (anim) {
     const ux = Math.cos(anim.rot), uy = Math.sin(anim.rot);
@@ -1010,9 +1051,10 @@ function camTarget() {
   // 3人以上はスコア欄が縦に長いので、カップが隠れないように少し引いて見る
   const vh = clamp(d * (M.players.length > 2 ? 1.75 : 1.5) + 22, 32, 270);
   const off = Math.min(d / 2, vh * 0.28);
-  return { x: b.x + ux * off, y: b.y + uy * off, vh, rot };
+  const q = base ? { x: 0, y: 0 } : pan;
+  return { x: b.x + ux * off + q.x, y: b.y + uy * off + q.y, vh, rot };
 }
-function snapCam() { cam = camTarget(); cam.th = Math.PI / 2 - cam.rot; }
+function snapCam() { resetPan(); cam = camTarget(); cam.th = Math.PI / 2 - cam.rot; }
 function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
 function frame(now) {
   raf = requestAnimationFrame(frame);
@@ -1107,13 +1149,13 @@ function drawSlope(C) {
   ctx.restore();
   if (M.phase !== 'aim') return;
   // 画面に見えていて、まわりの表示・ボール・旗とかぶらない所に「高」「低」と書く
-  const t = camTarget(), key = [C.seed, b.x, b.y, t.x, t.y, t.vh, t.rot, W, Hh].join();
+  const t = camTarget(true), key = [C.seed, b.x, b.y, t.x, t.y, t.vh, t.rot, W, Hh].join();
   if (ends.key !== key) {
     const keep = cam; cam = t; cam.th = Math.PI / 2 - cam.rot; // カメラが止まったときの位置で決める
     const [bx, by] = w2s(b.x, b.y), [cx, cy] = w2s(C.cup.x, C.cup.y);
     ends = { key, list: slopeEnds(C, (x, y) => {
       const [px, py] = w2s(x, y);
-      return px > 34 && px < W - 34 && py > 135 && py < Hh - 190 && !(px > W - 175 && py > Hh - 305) && Math.hypot(px - bx, py - by) > 60 && !(Math.abs(px - cx) < 40 && py - cy > -65 && py - cy < 32);
+      return px > 34 && px < W - 34 && py > 135 && py < Hh - 190 && Math.hypot(px - bx, py - by) > 60 && !(Math.abs(px - cx) < 40 && py - cy > -65 && py - cy < 32);
     }) };
     cam = keep;
   }
@@ -1183,29 +1225,6 @@ function draw(now) {
     const ty = Y + 24 + slot * 16 + (M.phase === 'aim' ? 10 : 0);
     ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.fillRect(X - tw / 2, ty - 12, tw, 16);
     ctx.fillStyle = COLORS[i]; ctx.fillText(nm, X, ty);
-  });
-  drawMini();
-}
-// 右下の全体図（回さない。ティーが下、カップが上）
-function drawMini() {
-  const C = M.C, im = M.img;
-  const h = Math.min(200, Hh * 0.32, Math.min(170, W * 0.36) * im.cv.height / im.cv.width), w = h * im.cv.width / im.cv.height;
-  const x0 = W - w - 12, y0 = Hh - h - 112;
-  ctx.globalAlpha = 0.92;
-  ctx.drawImage(im.cv, x0, y0, w, h);
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.5; ctx.strokeRect(x0, y0, w, h);
-  const s = h / im.cv.height * im.PX;
-  const mp = (x, y) => [x0 + (x - im.xa) * s, y0 + (im.yb - y) * s];
-  const [cx, cy] = mp(C.cup.x, C.cup.y);
-  ctx.fillStyle = '#e8372c'; ctx.fillRect(cx - 1, cy - 8, 2, 8);
-  ctx.fillStyle = '#1d4f24';
-  for (const t of C.trees) if (t.in) { const [x, y] = mp(t.x, t.y); ctx.beginPath(); ctx.arc(x, y, Math.max(1.2, t.r * s), 0, 7); ctx.fill(); }
-  M.players.forEach((p, i) => {
-    if (p.done) return;
-    const b = ballNow(i), [x, y] = mp(b.x, b.y);
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = COLORS[i]; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); ctx.stroke();
   });
 }
 
@@ -1473,7 +1492,7 @@ window.Golf = {
     opened = false;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     if (M && M.mode !== 'room') return; // 1人・2人用の試合は戻ってきたら続きから
-    clearTimers(); anim = null; M = null; leaveRoom();
+    clearTimers(); anim = null; M = null; resetPan(); leaveRoom();
     if (built) showMenu();
   },
 };
