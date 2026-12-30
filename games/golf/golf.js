@@ -5,7 +5,7 @@
 'use strict';
 const GC = window.GolfCore;
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const ROOM_PREFIX = 'webgame-golf7-'; // 通信の形が違う版とつながらないように変える（golf1＝横から見た版、golf2＝2人だけの版、golf3＝コースが短い版、golf4＝曲がりがゆるい版、golf5＝グリーンが平らな版、golf6＝曲げ打ちと木の当たりがない版）
+const ROOM_PREFIX = 'webgame-golf8-'; // 通信の形が違う版とつながらないように変える（golf1＝横から見た版、golf2＝2人だけの版、golf3＝コースが短い版、golf4＝曲がりがゆるい版、golf5＝グリーンが平らな版、golf6＝曲げ打ちと木の当たりがない版、golf7＝木が高い版）
 const MAX_PLAYERS = 4;
 
 // ===== 言葉（[日本語, English, 한국어, 中文]） =====

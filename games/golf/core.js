@@ -180,8 +180,9 @@ function makeHole(seed, par) {
   plantTrees(C, R, corners);
   return C;
 }
+// 高さは、ラフからのアイアン（最高 約 9 m）でラフの木（5〜8 m）を越せるように決めた
 // 木：{ x, y, r：葉の半径, h：高さ, in：コースの中（ラフ）の木か, v：絵の種類 }
-const TREE_CELL = 8, TREE_MAX = 15;
+const TREE_CELL = 8, TREE_MAX = 11;
 function plantTrees(C, R, corners) {
   const { X, Y, A, n } = C;
   const list = C.trees = [];
@@ -191,7 +192,7 @@ function plantTrees(C, R, corners) {
     const i = Math.floor(R() * (n + 1)), e = i < 12 ? -1 : i > n - 12 ? 1 : 0;
     const an = e ? A[i] + (e < 0 ? Math.PI : 0) + (R() - 0.5) * 3 : A[i] + (R() < 0.5 ? 1 : -1) * Math.PI / 2;
     const o = OB_W + 3 + R() * 20, x = X[i] + Math.cos(an) * o, y = Y[i] + Math.sin(an) * o;
-    if (near(C, x, y).off >= OB_W + 2) add(x, y, 2.5 + R() * 3, 10 + R() * 5, false);
+    if (near(C, x, y).off >= OB_W + 2) add(x, y, 2.5 + R() * 3, 8 + R() * 3, false);
   }
   // ラフの木：フェアウェイ・グリーン・ティー・池・バンカーにはかぶらない所だけ
   const tryIn = (i, o) => {
@@ -202,7 +203,7 @@ function plantTrees(C, R, corners) {
     if (Math.hypot(x - C.tee.x, y - C.tee.y) < 30 || Math.hypot(x - C.green.x, y - C.green.y) < C.greenR + r + 9) return;
     if (C.waters.some(e => depth(e, x, y) < 1 + 2.5 / e.b) || C.bunkers.some(e => depth(e, x, y) < 1 + r / e.b)) return;
     if (list.some(t => t.in && Math.hypot(t.x - x, t.y - y) < (t.r + r) * 0.75)) return;
-    add(x, y, r, 9 + R() * 5, true);
+    add(x, y, r, 5 + R() * 3, true);
   };
   for (const c of corners) for (let k = 0; k < 7; k++) tryIn(c.i + (R() - 0.5) * 26, c.side * (22 + R() * 34)); // 角の内側（近道をふさぐ）
   for (let d = 60; d < C.len - 40; d += 26 + R() * 26) tryIn(d / STEP, (R() < 0.5 ? -1 : 1) * (19 + R() * 40));
