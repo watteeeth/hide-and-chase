@@ -1,17 +1,20 @@
 // Golf Duel（仮）：上から見た 2D ゴルフの対戦（12/9 夜、横から見た版から作り替え）
-// モード：vs AI（5段階）／合言葉のルーム対戦（PeerJS の P2P。サーバーいらず）／この端末で2人
+// モード：vs AI（5段階、相手1〜3人）／合言葉のルーム対戦（2〜4人。PeerJS の P2P。サーバーいらず）／この端末で2〜4人
 // 物理・コース・AI は core.js（window.GolfCore）
 (() => {
 'use strict';
 const GC = window.GolfCore;
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const ROOM_PREFIX = 'webgame-golf2-'; // 横から見た版（golf1）とはつながらないように変えた
+const ROOM_PREFIX = 'webgame-golf4-'; // 通信の形が違う版とつながらないように変える（golf1＝横から見た版、golf2＝2人だけの版、golf3＝コースが短い版）
+const MAX_PLAYERS = 4;
 
 // ===== 言葉（[日本語, English, 한국어, 中文]） =====
 const LANGS = ['ja', 'en', 'ko', 'zh'];
 const D = {
   back: ['← 一覧へ', '← Games', '← 목록', '← 列表'],
-  sub: ['上から見たゴルフで1対1。少ない打数でカップに入れたほうが勝ち', 'Top-down golf, one on one. Fewer strokes wins', '위에서 보는 1대1 골프. 적은 타수로 넣는 쪽이 승리', '俯视角一对一高尔夫，杆数少者获胜'],
+  sub: ['上から見たゴルフの対戦（2〜4人）。いちばん少ない打数の人が勝ち', 'Top-down golf for 2 to 4 players. Fewest strokes wins', '위에서 보는 골프 대전(2~4인). 가장 적은 타수가 승리', '俯视角高尔夫对战（2～4人），杆数最少者获胜'],
+  count: ['人数', 'Players', '인원', '人数'],
+  countNote: ['vs AI と、この端末で遊ぶときの人数です（合言葉の対戦は、集まった人数で始まります）', 'Used for vs AI and same-device play (password rooms start with whoever has joined)', 'AI 대전과 이 기기로 플레이할 때의 인원입니다(암호 대전은 모인 인원으로 시작)', '用于AI对战和本机对战（暗号对战按到场人数开始）'],
   carry: ['キャリー 約{d}m', 'Carry ~{d}m', '캐리 약 {d}m', '飞行约 {d}m'],
   rollTo: ['転がり 約{d}m', 'Roll ~{d}m', '굴러감 약 {d}m', '滚动约 {d}m'],
   name: ['なまえ', 'Name', '이름', '名字'],
@@ -20,10 +23,10 @@ const D = {
   aiNote: ['★ は勝ったことのあるレベル', '★ = levels you have beaten', '★ = 이긴 적 있는 레벨', '★ = 已战胜过的等级'],
   lv1: ['ビギナー', 'Beginner', '초보', '新手'], lv2: ['アマチュア', 'Amateur', '아마추어', '业余'], lv3: ['上級者', 'Skilled', '상급자', '高手'], lv4: ['セミプロ', 'Semi-pro', '세미프로', '准职业'], lv5: ['プロ', 'Pro', '프로', '职业'],
   room: ['合言葉で対戦', 'Play with a password', '암호로 대전', '用暗号对战'],
-  roomNote: ['友達と同じ合言葉を入れると、2人がつながります（先に入った人がホスト。ホスト側のホール数で遊びます）。ほかの人と重ならない合言葉にしてください', 'Enter the same password as your friend to connect (whoever joins first is the host, and the host\'s hole count is used). Pick a password nobody else would use', '친구와 같은 암호를 입력하면 연결됩니다(먼저 들어온 사람이 호스트, 호스트의 홀 수로 플레이). 다른 사람과 겹치지 않는 암호를 쓰세요', '和朋友输入相同的暗号即可连接（先进入的一方为房主，按房主的洞数进行）。请使用不会与他人重复的暗号'],
+  roomNote: ['友達と同じ合言葉を入れると、4人までつながります（先に入った人がホスト。ホスト側のホール数で遊びます。2人から始められます）。ほかの人と重ならない合言葉にしてください', 'Enter the same password as your friends to connect, up to 4 players (whoever joins first is the host, and the host\'s hole count is used; 2 is enough to start). Pick a password nobody else would use', '친구와 같은 암호를 입력하면 최대 4명까지 연결됩니다(먼저 들어온 사람이 호스트, 호스트의 홀 수로 플레이. 2명부터 시작 가능). 다른 사람과 겹치지 않는 암호를 쓰세요', '和朋友输入相同的暗号即可连接，最多4人（先进入的一方为房主，按房主的洞数进行，2人即可开始）。请使用不会与他人重复的暗号'],
   pass: ['合言葉', 'Password', '암호', '暗号'],
   enter: ['部屋に入る', 'Enter room', '방 입장', '进入房间'],
-  local: ['この端末で2人', '2 players on this device', '이 기기로 2인', '本机双人'],
+  local: ['この端末でみんなで', 'Same device', '이 기기로 함께', '本机多人'],
   localNote: ['1台を交代で使って遊びます', 'Take turns on one device', '한 기기를 번갈아 사용', '轮流使用一台设备'],
   start: ['スタート', 'Start', '시작', '开始'],
   howTo: ['遊び方', 'How to play', '플레이 방법', '玩法'],
@@ -43,7 +46,7 @@ const D = {
   water: ['池ポチャ！ 1打罰', 'Splash! +1 penalty', '퐁당! 1벌타', '落水！罚1杆'],
   oob: ['OB！ 1打罰', 'Out of bounds! +1 penalty', 'OB! 1벌타', '出界！罚1杆'],
   holed: ['{n}：カップイン！（{s}）', '{n}: In the hole! ({s})', '{n}: 홀인! ({s})', '{n}：进洞！（{s}）'],
-  pickup: ['{n}：10打でギブアップ', '{n}: picked up at 10', '{n}: 10타로 기브업', '{n}：10杆放弃'],
+  pickup: ['{n}：{k}打でギブアップ', '{n}: picked up at {k}', '{n}: {k}타로 기브업', '{n}：{k}杆放弃'],
   ace: ['ホールインワン', 'Hole in one', '홀인원', '一杆进洞'],
   albatross: ['アルバトロス', 'Albatross', '알바트로스', '信天翁'], eagle: ['イーグル', 'Eagle', '이글', '老鹰'], birdie: ['バーディー', 'Birdie', '버디', '小鸟'], parW: ['パー', 'Par', '파', '标准杆'], bogey: ['ボギー', 'Bogey', '보기', '柏忌'], dbogey: ['ダブルボギー', 'Double bogey', '더블 보기', '双柏忌'], over: ['+{k}', '+{k}', '+{k}', '+{k}'],
   card: ['スコア', 'Scorecard', '스코어', '记分卡'],
@@ -56,21 +59,27 @@ const D = {
   draw: ['引き分け', 'Draw', '무승부', '平局'],
   again: ['もう一度', 'Play again', '한 번 더', '再来一局'],
   menu: ['メニューへ', 'Menu', '메뉴', '菜单'],
-  againWait: ['相手の「もう一度」を待っています…', 'Waiting for your opponent…', '상대의 "한 번 더"를 기다리는 중…', '等待对手选择"再来一局"…'],
-  oppAgain: ['相手が「もう一度」を押しました', 'Your opponent wants a rematch', '상대가 "한 번 더"를 눌렀습니다', '对手想再来一局'],
+  rank: ['{r}位', '#{r}', '{r}위', '第{r}名'],
+  youRank: ['あなたは {r}位', 'You placed #{r}', '당신은 {r}위', '你是第{r}名'],
+  tieTop: ['同点で1位！', 'Tied for first!', '공동 1위!', '并列第一！'],
+  againWait: ['ほかの人の「もう一度」を待っています…（{k}/{n}）', 'Waiting for the others… ({k}/{n})', '다른 사람의 "한 번 더"를 기다리는 중… ({k}/{n})', '等待其他人选择"再来一局"…（{k}/{n}）'],
+  oppAgain: ['{n} が「もう一度」を押しました', '{n} wants a rematch', '{n} 님이 "한 번 더"를 눌렀습니다', '{n} 想再来一局'],
   connecting: ['つないでいます…', 'Connecting…', '연결 중…', '连接中…'],
   hostWait: ['相手を待っています。友達に同じ合言葉を入れてもらってください', 'Waiting for your friend. Ask them to enter the same password', '상대를 기다리는 중. 친구에게 같은 암호를 입력해 달라고 하세요', '正在等待对手。请让朋友输入相同的暗号'],
-  joined: ['{n} が来ました', '{n} joined', '{n} 님이 들어왔습니다', '{n} 已加入'],
+  hostReady: ['{k}/4人。そろったら「スタート」を押してください', '{k}/4 players. Press Start when everyone is here', '{k}/4명. 모두 모이면 "시작"을 누르세요', '{k}/4人。人齐后请按"开始"'],
+  left: ['{n} が抜けました', '{n} left', '{n} 님이 나갔습니다', '{n} 已离开'],
+  quit: ['退出', 'left', '퇴장', '已退出'],
+  playing: ['この合言葉の部屋は試合中です。終わってからもう一度入ってください', 'That room is in the middle of a match. Try again when it ends', '이 암호의 방은 경기 중입니다. 끝난 뒤 다시 들어와 주세요', '该暗号的房间正在比赛中，请结束后再进入'],
   guestWait: ['つながりました。ホスト（{n}）の開始を待っています', 'Connected. Waiting for the host ({n}) to start', '연결됨. 호스트({n})의 시작을 기다리는 중', '已连接。等待房主（{n}）开始'],
   cancel: ['やめる', 'Cancel', '취소', '取消'],
-  full: ['この合言葉の部屋はもう2人います。別の合言葉にしてください', 'That room is already full. Try another password', '이 암호의 방은 이미 2명입니다. 다른 암호를 쓰세요', '该暗号的房间已满，请换一个暗号'],
+  full: ['この合言葉の部屋はもう4人います。別の合言葉にしてください', 'That room already has 4 players. Try another password', '이 암호의 방은 이미 4명입니다. 다른 암호를 쓰세요', '该暗号的房间已有4人，请换一个暗号'],
   netFail: ['つながりませんでした（{e}）。少し待ってもう一度、または別の合言葉で試してください', 'Could not connect ({e}). Wait a moment and retry, or use another password', '연결하지 못했습니다({e}). 잠시 후 다시 시도하거나 다른 암호를 쓰세요', '无法连接（{e}）。请稍后重试或换一个暗号'],
   loadFail: ['通信の部品を読み込めませんでした。ネットの接続を確かめてください', 'Could not load the network library. Check your connection', '통신 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하세요', '无法加载通信组件，请检查网络'],
   lost: ['相手との接続が切れました', 'Lost connection to your opponent', '상대와의 연결이 끊어졌습니다', '与对手的连接已断开'],
   needPass: ['合言葉を入れてください', 'Enter a password', '암호를 입력하세요', '请输入暗号'],
   you: ['あなた', 'You', '나', '你'],
-  p1: ['プレイヤー1', 'Player 1', '플레이어 1', '玩家1'], p2: ['プレイヤー2', 'Player 2', '플레이어 2', '玩家2'],
-  aiName: ['AI・{l}', 'AI {l}', 'AI {l}', 'AI {l}'],
+  pN: ['プレイヤー{i}', 'Player {i}', '플레이어 {i}', '玩家{i}'],
+  aiName: ['AI{i}・{l}', 'AI{i} {l}', 'AI{i} {l}', 'AI{i} {l}'],
   tapSkip: ['押すと次へ', 'Tap to continue', '누르면 다음', '点击继续'],
   power: ['強さ', 'Power', '세기', '力度'],
   angle: ['角度', 'Angle', '각도', '角度'],
@@ -97,7 +106,7 @@ const CSS = `
 #gfScore{display:grid;grid-template-columns:auto auto auto;gap:0 10px;align-items:center}
 #gfScore .nm{max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #gfScore .on{font-weight:bold}
-#gfScore .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:1px}
+#gfScore .dot,.gfCard .dot,.gfMembers .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:1px}
 #gfScore .n{text-align:right;font-variant-numeric:tabular-nums}
 #gfWind{text-align:right}
 #gfWind .arr{display:inline-block;font-size:18px;line-height:1;transition:transform .2s}
@@ -125,6 +134,7 @@ const CSS = `
 .gfBtn{font:inherit;font-size:15px;border:0;border-radius:10px;padding:9px 16px;background:#1f6b35;color:#fff;cursor:pointer;font-weight:bold}
 .gfBtn.sub{background:#e4e8df;color:#13261a;font-weight:400}
 .gfBtn:disabled{opacity:.5;cursor:default}
+.gfOpt{display:inline-flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
 .gfSeg{display:inline-flex;border:1px solid #c9cfc3;border-radius:10px;overflow:hidden}
 .gfSeg button{font:inherit;border:0;background:#fff;padding:6px 14px;cursor:pointer;color:#13261a}
 .gfSeg button.on{background:#1f6b35;color:#fff}
@@ -137,12 +147,16 @@ const CSS = `
 .gfLang{display:flex;justify-content:flex-end}
 .gfLang select{font:inherit;font-size:13px;border:1px solid #c9cfc3;border-radius:8px;padding:2px 6px;background:#fff;color:#13261a}
 .gfMsg{margin:10px 0 0;padding:10px 12px;background:#eef3ea;border-radius:10px;font-size:14px}
+.gfMembers{list-style:none;padding:0!important;margin:10px 0 0!important}
+.gfMembers li{padding:6px 4px;border-bottom:1px solid #e2e5dc}
 .gfMsg.err{background:#fde8e6;color:#8a1c12}
+#gfEndCard{overflow-x:auto}
 .gfCard{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-top:8px}
 .gfCard th,.gfCard td{border-bottom:1px solid #e2e5dc;padding:5px 4px;text-align:center}
 .gfCard th:first-child,.gfCard td:first-child{text-align:left;max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gfCard td.cur{background:#fff6c9}
 .gfCard .tot{font-weight:bold}
+.gfCard tr>:last-child{position:sticky;right:0;background:#fbfaf3;white-space:nowrap}
 .gfCard .u{color:#c0392b}.gfCard .d{color:#1f6b35}
 .gfBig{text-align:center;font:400 30px/1.3 "Dela Gothic One",sans-serif;margin:4px 0 6px;color:#1f6b35}
 .gfAd{margin-top:16px;border:1px dashed #b7bdb1;border-radius:12px;background:repeating-linear-gradient(45deg,#f1f2ec 0 12px,#ecede6 12px 24px);color:#7b8279;text-align:center;padding:18px 12px;font-size:12.5px;min-height:90px}
@@ -170,7 +184,9 @@ const HTML = `
     <h1>Golf <span>Duel</span></h1>
     <p class="lead" data-g="sub"></p>
     <div class="gfRow"><label for="gfName" data-g="name" style="font-size:14px"></label><input type="text" id="gfName" maxlength="12" autocomplete="off">
-      <span style="font-size:14px" data-g="holes"></span><span class="gfSeg" id="gfHoles"><button data-h="3">3</button><button data-h="6">6</button><button data-h="9">9</button></span></div>
+      <span class="gfOpt"><span data-g="holes"></span><span class="gfSeg" id="gfHoles"><button data-h="3">3</button><button data-h="6">6</button><button data-h="9">9</button></span></span>
+      <span class="gfOpt"><span data-g="count"></span><span class="gfSeg" id="gfCount"><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></span></span></div>
+    <p class="note" data-g="countNote"></p>
 
     <h2><span data-g="vsAI"></span> <small data-g="aiNote"></small></h2>
     <div class="gfLv" id="gfLv"></div>
@@ -193,6 +209,7 @@ const HTML = `
   <div class="gfPanel">
     <h2 data-g="room" style="margin-top:0"></h2>
     <div class="gfMsg" id="gfRoomMsg"></div>
+    <ul class="gfMembers" id="gfMembers"></ul>
     <div class="gfCenter"><button class="gfBtn" id="gfRoomStart" data-g="start" hidden></button><button class="gfBtn sub" id="gfRoomCancel" data-g="cancel"></button></div>
   </div>
 </div>
@@ -228,6 +245,7 @@ function build() {
   $('gfName').addEventListener('change', () => store.set('golf.name', $('gfName').value.trim().slice(0, 12)));
   $('gfPass').value = store.get('golf.pass', '');
   root.querySelectorAll('#gfHoles button').forEach(b => b.addEventListener('click', () => { opts.holes = +b.dataset.h; store.set('golf.holes', opts.holes); paintMenu(); }));
+  root.querySelectorAll('#gfCount button').forEach(b => b.addEventListener('click', () => { opts.count = +b.dataset.n; store.set('golf.count', opts.count); paintMenu(); }));
   $('gfStartAI').addEventListener('click', () => startLocalMatch('ai'));
   $('gfStartLocal').addEventListener('click', () => startLocalMatch('local'));
   $('gfEnter').addEventListener('click', enterRoom);
@@ -250,17 +268,19 @@ function applyLang() {
   root.querySelectorAll('[data-g]').forEach(el => { el.innerHTML = tr(el.dataset.g); });
   root.querySelectorAll('[data-gph]').forEach(el => { el.placeholder = tr(el.dataset.gph); });
   $('gfLang').value = lang();
-  paintMenu();
+  paintMenu(); paintMembers();
   if (M) { paintHud(); }
 }
+const clampCount = (n) => ([2, 3, 4].includes(n) ? n : 2);
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
 };
-const opts = { holes: +store.get('golf.holes', '3') || 3, level: +store.get('golf.level', '2') || 2 };
+const opts = { count: clampCount(+store.get('golf.count', '2')), holes: +store.get('golf.holes', '3') || 3, level: +store.get('golf.level', '2') || 2 };
 
 function paintMenu() {
   root.querySelectorAll('#gfHoles button').forEach(b => b.classList.toggle('on', +b.dataset.h === opts.holes));
+  root.querySelectorAll('#gfCount button').forEach(b => b.classList.toggle('on', +b.dataset.n === opts.count));
   const cleared = +store.get('golf.cleared', '0') || 0;
   const lv = $('gfLv');
   lv.innerHTML = '';
@@ -272,7 +292,8 @@ function paintMenu() {
     lv.appendChild(b);
   }
 }
-function myName() { return ($('gfName').value.trim().slice(0, 12)) || tr('you'); }
+function myRawName() { return $('gfName').value.trim().slice(0, 12); }
+function myName() { return myRawName() || tr('you'); }
 
 function show(id) { ['gfMenu', 'gfRoom', 'gfEnd'].forEach(x => { $(x).hidden = x !== id; }); }
 function showMenu() {
@@ -282,7 +303,7 @@ function showMenu() {
 }
 
 // ===== 試合の状態 =====
-// M.players[i] = { name, kind: 'me'|'ai'|'net'|'local', ball:{x,y}, strokes, done, card:[] }
+// M.players[i] = { name, kind: 'me'|'ai'|'net'|'local', ball:{x,y}, strokes, done, card:[], gone：部屋から抜けた, quit：抜けたので途中で終わりにした }
 let M = null;
 let cam = { x: 0, y: 0, vh: 120, rot: Math.PI / 2, th: 0 };
 let anim = null, drag = null, toastT = 0, timers = [];
@@ -294,30 +315,31 @@ function startLocalMatch(mode) {
   store.set('golf.name', $('gfName').value.trim().slice(0, 12));
   leaveRoom();
   const seed = (Math.random() * 4294967296) >>> 0;
-  const players = mode === 'ai'
-    ? [{ name: myName(), kind: 'me' }, { name: tr('aiName', { l: tr('lv' + opts.level) }), kind: 'ai', level: opts.level }]
-    : [{ name: ($('gfName').value.trim().slice(0, 12)) || tr('p1'), kind: 'local' }, { name: tr('p2'), kind: 'local' }];
+  const players = [];
+  for (let i = 0; i < opts.count; i++) {
+    if (mode === 'local') players.push({ name: (i === 0 && myRawName()) || tr('pN', { i: i + 1 }), kind: 'local' });
+    else if (i === 0) players.push({ name: myName(), kind: 'me' });
+    else players.push({ name: tr('aiName', { i: opts.count > 2 ? i : '', l: tr('lv' + opts.level) }), kind: 'ai', level: opts.level });
+  }
   startMatch(mode, seed, opts.holes, players);
 }
 function startMatch(mode, seed, holes, players) {
   clearTimers(); netQueue.length = 0;
-  M = { mode, seed, holes: GC.makeMatch(seed, holes), hi: -1, players: players.map(p => ({ ...p, ball: { x: 0, y: 0 }, strokes: 0, done: false, card: [] })), turn: 0, first: 0, phase: 'idle', C: null, aim: [{}, {}], again: [false, false] };
+  M = { mode, seed, holes: GC.makeMatch(seed, holes), hi: -1, players: players.map(p => ({ ...p, ball: { x: 0, y: 0 }, strokes: 0, done: false, card: [], gone: false, quit: false })), turn: 0, order: players.map((p, i) => i), phase: 'idle', C: null, aim: [], again: players.map(() => false) };
   show(null);
   $('gfHud').hidden = false;
   startHole(0);
 }
 function startHole(i) {
-  M.hi = i;
+  M.hi = i; M.phase = 'idle';
   const h = M.holes[i];
   M.C = GC.makeHole(h.seed, h.par);
   M.img = renderCourse(M.C);
   for (const p of M.players) { p.ball = { x: M.C.tee.x, y: M.C.tee.y }; p.strokes = 0; p.done = false; }
-  if (i > 0) {
-    const a = M.players[0].card[i - 1], b = M.players[1].card[i - 1];
-    if (a !== b) M.first = a < b ? 0 : 1;
-  }
-  M.turn = M.first;
-  M.aim = [{ ang: Math.PI / 2, pow: 0.8 }, { ang: Math.PI / 2, pow: 0.8 }];
+  // 打つ順：前のホールのスコアが良い人から（同じなら前の順のまま）
+  if (i > 0) M.order.sort((a, b) => M.players[a].card[i - 1] - M.players[b].card[i - 1]);
+  M.turn = M.order[0];
+  M.aim = M.players.map(() => ({ ang: Math.PI / 2, pow: 0.8 }));
   snapCam();
   toast(`${tr('hole')} ${i + 1}　${tr('par')} ${h.par}　${Math.round(distToCup(M.players[0].ball))}m`, 1800);
   paintHud();
@@ -333,10 +355,10 @@ function beginTurn() {
   // クラブの自動選び
   const d = distToCup(p.ball), s = GC.surfAt(M.C, p.ball.x, p.ball.y);
   M.club = s === 'green' || (d < 15 && s !== 'sand' && s !== 'rough') ? 'putter' : d < 135 ? 'iron' : 'wood';
-  // ねらいの初期値：カップの方向、だいたい届く強さ
-  const a = M.aim[M.turn];
-  a.ang = Math.atan2(M.C.cup.y - p.ball.y, M.C.cup.x - p.ball.x);
-  a.pow = autoPow(p.ball, a.ang, d);
+  // ねらいの初期値：カップ（遠いときは道の先のフェアウェイ）の方向、だいたい届く強さ
+  const a = M.aim[M.turn], t = GC.target(M.C, p.ball);
+  a.ang = Math.atan2(t.y - p.ball.y, t.x - p.ball.x);
+  a.pow = autoPow(p.ball, a.ang, Math.hypot(t.x - p.ball.x, t.y - p.ball.y));
   if (p.kind === 'ai') {
     M.phase = 'think';
     paintHud();
@@ -365,7 +387,7 @@ function fire(sh) {
   const p = cur();
   const from = { x: p.ball.x, y: p.ball.y };
   const r = GC.simulate(M.C, from, sh, M.C.wind, true);
-  if (M.mode === 'room') Net.send({ t: 'shot', h: M.hi, n: p.strokes, club: sh.club, ang: sh.ang, pow: sh.pow, ex: r.x, ey: r.y, st: r.st });
+  if (M.mode === 'room') Net.send({ t: 'shot', i: M.turn, h: M.hi, n: p.strokes, club: sh.club, ang: sh.ang, pow: sh.pow, ex: r.x, ey: r.y, st: r.st });
   play(from, sh, r);
 }
 function play(from, sh, r) {
@@ -394,20 +416,35 @@ function finishShot() {
       toast(tr('holed', { n: p.name, s: scoreWord(p.strokes, M.holes[M.hi].par) }), 2000);
     } else sfx.land();
   }
-  if (!p.done && p.strokes >= 10) { p.done = true; p.strokes = 10; toast(tr('pickup', { n: p.name }), 1800); }
+  const mx = maxStrokes();
+  if (!p.done && p.strokes >= mx) { p.done = true; p.strokes = mx; toast(tr('pickup', { n: p.name, k: mx }), 1800); }
+  advance(r.st === 'holed' ? 1500 : 700);
+}
+// ギブアップの打数：パーの2倍
+function maxStrokes() { return M.holes[M.hi].par * 2; }
+function advance(ms) {
   paintHud();
   if (M.players.every(q => q.done)) { M.phase = 'holeEnd'; later(endHole, 1700); return; }
   M.turn = nextTurn();
   M.phase = 'idle';
-  later(beginTurn, r.st === 'holed' ? 1500 : 700);
+  later(beginTurn, ms);
 }
-// 次に打つ人：まだ入れていない人のうち、カップから遠いほう（同じなら交代）
+// 次に打つ人：まだ入れていない人のうち、カップから一番遠い人（同じなら打数の少ない人、それも同じなら打つ順）
 function nextTurn() {
-  const left = M.players.map((p, i) => i).filter(i => !M.players[i].done);
-  if (left.length === 1) return left[0];
-  const d0 = distToCup(M.players[0].ball), d1 = distToCup(M.players[1].ball);
-  if (Math.abs(d0 - d1) < 0.01) return 1 - M.turn;
-  return d0 > d1 ? 0 : 1;
+  let best = -1, bd = 0;
+  for (const i of M.order) {
+    const p = M.players[i];
+    if (p.done) continue;
+    const d = distToCup(p.ball);
+    if (best < 0 || d > bd + 0.01 || (Math.abs(d - bd) <= 0.01 && p.strokes < M.players[best].strokes)) { best = i; bd = d; }
+  }
+  return best;
+}
+// 順位（同点は同じ順位。途中で抜けた人は最後）
+const total = (p) => p.card.reduce((a, b) => a + b, 0);
+function ranks() {
+  const key = M.players.map(p => total(p) + (p.quit ? 10000 : 0));
+  return key.map(k => 1 + key.filter(x => x < k).length);
 }
 function scoreWord(n, par) {
   if (n === 1) return tr('ace');
@@ -422,45 +459,66 @@ function endHole() {
 function showCard(final) {
   show('gfEnd');
   M.phase = final ? 'matchEnd' : 'card';
-  $('gfEndCard').innerHTML = cardTable();
+  $('gfEndCard').innerHTML = cardTable(final);
   const btns = $('gfEndBtns'); btns.innerHTML = '';
   $('gfEndMsg').hidden = true;
   $('gfEndAd').hidden = !final;
   const mk = (k, cls, fn) => { const b = document.createElement('button'); b.className = 'gfBtn' + (cls ? ' ' + cls : ''); b.textContent = tr(k); b.addEventListener('click', fn); btns.appendChild(b); return b; };
   if (!final) {
     $('gfEndTitle').textContent = `${tr('hole')} ${M.hi + 1} / ${M.holes.length}`;
-    const go = () => { if (M && M.phase === 'card') { show(null); startHole(M.hi + 1); } };
+    const hi = M.hi; // ボタンと自動の両方で進んで、ホールが1つ飛ぶのを防ぐ
+    const go = () => { if (M && M.phase === 'card' && M.hi === hi) { show(null); startHole(M.hi + 1); } };
     mk('next', '', go);
     later(go, 4500);
     return;
   }
-  const t = M.players.map(p => p.card.reduce((a, b) => a + b, 0));
-  const w = t[0] === t[1] ? -1 : t[0] < t[1] ? 0 : 1;
+  const rk = ranks();
+  const top = M.players.filter((p, i) => rk[i] === 1);
   const meIdx = M.players.findIndex(p => p.kind === 'me');
+  const two = M.players.length === 2, won = top.length === 1 && rk[meIdx] === 1;
   let title;
-  if (w < 0) title = tr('draw');
-  else if (meIdx >= 0) title = w === meIdx ? tr('youWin') : tr('youLose');
-  else title = tr('win', { n: M.players[w].name });
+  if (won) title = tr('youWin');
+  else if (top.length === M.players.length) title = tr('draw');
+  else if (meIdx < 0) title = top.length === 1 ? tr('win', { n: top[0].name }) : `${tr('tieTop')} ${top.map(p => p.name).join('・')}`;
+  else if (rk[meIdx] === 1) title = tr('tieTop');
+  else title = two ? tr('youLose') : tr('youRank', { r: rk[meIdx] });
   $('gfEndTitle').textContent = title;
-  if (w >= 0 && w === meIdx) sfx.fanfare();
-  if (M.mode === 'ai' && w === 0) {
+  if (won) sfx.fanfare();
+  if (M.mode === 'ai' && won) {
     const lv = M.players[1].level;
     if (lv > (+store.get('golf.cleared', '0') || 0)) store.set('golf.cleared', lv);
   }
-  mk('again', '', () => {
+  const ag = mk('again', '', () => {
     if (M.mode === 'room') {
-      M.again[Net.host ? 0 : 1] = true;
-      Net.send({ t: 'again' });
-      $('gfEndMsg').hidden = false; $('gfEndMsg').textContent = tr('againWait');
+      M.again[meIdx] = true;
+      Net.send({ t: 'again', i: meIdx });
+      ag.disabled = true;
+      paintAgain();
       maybeRematch();
     } else {
       const ps = M.players.map(p => ({ name: p.name, kind: p.kind, level: p.level }));
       startMatch(M.mode, (Math.random() * 4294967296) >>> 0, M.holes.length, ps);
     }
   });
+  ag.id = 'gfAgain';
   mk('menu', 'sub', () => { leaveRoom(); showMenu(); });
+  if (M.mode === 'room') paintAgain();
 }
-function cardTable() {
+// 結果の画面：再戦を待っている人数（部屋がなくなったら再戦はできない）
+function paintAgain(from) {
+  if (!M || M.phase !== 'matchEnd') return;
+  const el = $('gfEndMsg');
+  if (M.closed) { el.hidden = false; el.textContent = tr('lost'); $('gfAgain').disabled = true; return; }
+  const here = M.players.map((p, i) => i).filter(i => !M.players[i].gone);
+  const yes = here.filter(i => M.again[i]);
+  const me = M.players.findIndex(p => p.kind === 'me');
+  const other = from !== undefined && M.again[from] ? from : yes.find(i => i !== me);
+  el.hidden = !yes.length;
+  if (M.again[me]) el.textContent = tr('againWait', { k: yes.length, n: here.length });
+  else if (other !== undefined) el.textContent = tr('oppAgain', { n: M.players[other].name });
+}
+const dot = (i) => `<span class="dot" style="background:${COLORS[i]}"></span>`;
+function cardTable(final) {
   const n = M.holes.length;
   let h = '<table class="gfCard"><tr><th></th>';
   for (let i = 0; i < n; i++) h += `<th>${i + 1}</th>`;
@@ -468,8 +526,12 @@ function cardTable() {
   let pt = 0;
   for (let i = 0; i < n; i++) { h += `<td>${M.holes[i].par}</td>`; pt += M.holes[i].par; }
   h += `<td class="tot">${pt}</td></tr>`;
-  for (const p of M.players) {
-    h += `<tr><td>${esc(p.name)}</td>`;
+  // 最後の結果は順位の順に並べる
+  const rk = ranks(), idx = M.players.map((p, i) => i);
+  if (final) idx.sort((a, b) => rk[a] - rk[b]);
+  for (const i of idx) {
+    const p = M.players[i];
+    h += `<tr><td>${final ? `<b>${esc(tr('rank', { r: rk[i] }))}</b> ` : ''}${dot(i)}${esc(p.name)}${p.quit ? ` <small>(${esc(tr('quit'))})</small>` : ''}</td>`;
     let s = 0, sp = 0;
     for (let i = 0; i < n; i++) {
       const v = p.card[i];
@@ -484,7 +546,7 @@ function cardTable() {
 }
 
 // ===== 入力 =====
-// 画面は回っている（カップの方向が上）。画面の向き → コースの向きに直して使う
+// 画面は回っている（次にねらう方向が上）。画面の向き → コースの向きに直して使う
 function setClub(c) {
   if (!M || M.phase !== 'aim' || !isMyInput()) return;
   M.club = c;
@@ -542,7 +604,7 @@ function onKey(e) {
 }
 
 // ===== HUD =====
-const COLORS = ['#ff5d8f', '#3a7bff'];
+const COLORS = ['#ff5d8f', '#3a7bff', '#f08a00', '#8e44d6'];
 function paintHud() {
   if (!M || !M.C) return;
   const h = M.holes[M.hi];
@@ -550,8 +612,8 @@ function paintHud() {
   $('gfHole').innerHTML = `<b>${esc(tr('hole'))} ${M.hi + 1}</b>/${M.holes.length}　${esc(tr('par'))} ${h.par}　<small>${esc(tr('toPin'))} ${Math.round(distToCup(p.ball))}m</small>`;
   let sc = '';
   M.players.forEach((q, i) => {
-    const tot = q.card.reduce((a, b) => a + b, 0);
-    sc += `<span class="nm ${i === M.turn && !q.done ? 'on' : ''}"><span class="dot" style="background:${COLORS[i]}"></span>${esc(q.name)}</span><span class="n">${q.strokes}${q.done ? ' ✓' : ''}</span><span class="n" style="color:#6b766e">${tot}</span>`;
+    const tot = total(q);
+    sc += `<span class="nm ${i === M.turn && !q.done ? 'on' : ''}">${dot(i)}${esc(q.name)}</span><span class="n">${q.strokes}${q.done ? ' ✓' : ''}</span><span class="n" style="color:#6b766e">${tot}</span>`;
   });
   $('gfScore').innerHTML = sc;
   $('gfWind').innerHTML = `${esc(tr('wind'))}<br><span class="arr" id="gfWindArr">${M.C.wind.s ? '➜' : '・'}</span> <b>${M.C.wind.s.toFixed(1)}</b>m/s`;
@@ -597,17 +659,36 @@ function toast(msg, ms) {
 
 // ===== コースの絵（ホールごとに1回、1ピクセルずつ地面の種類を調べて塗る） =====
 const SURF_RGB = { tee: [111, 208, 92], fairway: [98, 194, 79], rough: [63, 143, 58], sand: [232, 213, 155], green: [127, 220, 106], water: [47, 134, 214], oob: [38, 84, 38] };
+// 全体の絵と、近くで見てもぼやけないグリーンまわりの細かい絵の2枚
 function renderCourse(C) {
   let xa = Infinity, xb = -Infinity;
-  for (let y = 0; y <= C.L; y += 5) { const c = C.cx(y); xa = Math.min(xa, c); xb = Math.max(xb, c); }
-  xa -= C.obW + 14; xb += C.obW + 14;
+  for (let y = 0; y <= C.L; y += 5) { const c = C.cx(y), o = C.ob(y) + 16; xa = Math.min(xa, c - o); xb = Math.max(xb, c + o); }
   const ya = C.yMin - 14, yb = C.yMax + 14;
-  const PX = Math.min(4, 2200 / (yb - ya));
+  const im = paintArea(C, xa, ya, xb, yb, Math.min(3, 3000 / (yb - ya)));
+  // OB の外側に木
+  const g = im.cv.getContext('2d'), PX = im.PX, R = GC.rng(C.seed ^ 0x9e3779b9);
+  const toPx = (x, y) => [(x - xa) * PX, (yb - y) * PX];
+  for (let n = 0; n < 900; n++) {
+    const y = C.yMin + R() * (C.yMax - C.yMin);
+    const side = R() < 0.5 ? -1 : 1;
+    const x = C.cx(y) + side * (C.ob(y) + 3 + R() * 22);
+    const [px, py] = toPx(x, y), rr = (2.5 + R() * 3) * PX;
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(px + rr * 0.3, py + rr * 0.3, rr, 0, 7); g.fill();
+    g.fillStyle = R() < 0.5 ? '#2c6b2e' : '#25602a'; g.beginPath(); g.arc(px, py, rr, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(px - rr * 0.3, py - rr * 0.3, rr * 0.5, 0, 7); g.fill();
+  }
+  // ティーマーク
+  g.fillStyle = '#fff';
+  for (const tx of [-3, 3]) { const [px, py] = toPx(C.tee.x + tx, C.tee.y + 2); g.beginPath(); g.arc(px, py, 0.5 * PX, 0, 7); g.fill(); }
+  const q = C.greenR + 12;
+  im.near = paintArea(C, C.green.x - q, C.green.y - q, C.green.x + q, C.green.y + q, 10);
+  return im;
+}
+function paintArea(C, xa, ya, xb, yb, PX) {
   const w = Math.ceil((xb - xa) * PX), h = Math.ceil((yb - ya) * PX);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d');
   const img = g.createImageData(w, h), d = img.data;
-  const R = GC.rng(C.seed ^ 0x9e3779b9);
   // GC.surfAt と同じ判定を、行ごとにまとめて速く計算する（1ピクセルずつ surfAt を呼ぶと1秒以上かかった）
   const NAMES = ['oob', 'water', 'sand', 'green', 'tee', 'fairway', 'rough'];
   const RGB = NAMES.map(n => SURF_RGB[n]);
@@ -617,7 +698,7 @@ function renderCourse(C) {
     const y = yb - (j + 0.5) / PX;
     const outRow = y < C.yMin || y > C.yMax;
     const c0 = C.cx(Math.min(Math.max(y, 0), C.L));
-    const fwv = (y >= 22 && y <= C.L) ? C.fw(y) : -1;
+    const fwv = (y >= 22 && y <= C.L) ? C.fw(y) : -1, obv = C.ob(y);
     const ws = C.waters.filter(e => Math.abs(y - e.y) <= Math.max(e.a, e.b));
     const bs = C.bunkers.filter(e => Math.abs(y - e.y) <= Math.max(e.a, e.b));
     const g2 = gr * gr - (y - gy) * (y - gy);
@@ -626,7 +707,7 @@ function renderCourse(C) {
       const x = xa + (i + 0.5) / PX;
       const off = Math.abs(x - c0);
       let k;
-      if (outRow || off > C.obW) k = 0;
+      if (outRow || off > obv) k = 0;
       else if (ws.length && ws.some(e => GC.inEll(e, x, y))) k = 1;
       else if (bs.length && bs.some(e => GC.inEll(e, x, y))) k = 2;
       else if ((x - gx) * (x - gx) <= g2) k = 3;
@@ -650,20 +731,6 @@ function renderCourse(C) {
     const t = prev; prev = row; row = t;
   }
   g.putImageData(img, 0, 0);
-  // OB の外側に木
-  const toPx = (x, y) => [(x - xa) * PX, (yb - y) * PX];
-  for (let n = 0; n < 260; n++) {
-    const y = C.yMin + R() * (C.yMax - C.yMin);
-    const side = R() < 0.5 ? -1 : 1;
-    const x = C.cx(Math.min(Math.max(y, 0), C.L)) + side * (C.obW + 2 + R() * 12);
-    const [px, py] = toPx(x, y), rr = (2.5 + R() * 2.5) * PX;
-    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(px + rr * 0.3, py + rr * 0.3, rr, 0, 7); g.fill();
-    g.fillStyle = R() < 0.5 ? '#2c6b2e' : '#25602a'; g.beginPath(); g.arc(px, py, rr, 0, 7); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(px - rr * 0.3, py - rr * 0.3, rr * 0.5, 0, 7); g.fill();
-  }
-  // ティーマーク
-  g.fillStyle = '#fff';
-  for (const tx of [-3, 3]) { const [px, py] = toPx(C.tee.x + tx, C.tee.y + 2); g.beginPath(); g.arc(px, py, 0.5 * PX, 0, 7); g.fill(); }
   return { cv: c, xa, yb, PX };
 }
 
@@ -681,16 +748,20 @@ function ballNow(i) {
   if (anim && M.turn === i) { const k = Math.min(anim.pts.length / 3 - 1, anim.i) * 3; return { x: anim.pts[k], y: anim.pts[k + 1], z: anim.pts[k + 2] }; }
   return { x: p.ball.x, y: p.ball.y, z: 0 };
 }
+let camT = {};
 function camTarget() {
   const C = M.C, b = ballNow(M.turn);
-  const dx = C.cup.x - b.x, dy = C.cup.y - b.y, d = Math.hypot(dx, dy);
   if (anim) {
     const ux = Math.cos(anim.rot), uy = Math.sin(anim.rot);
     return { x: b.x + ux * anim.vh * 0.12, y: b.y + uy * anim.vh * 0.12, vh: anim.vh, rot: anim.rot };
   }
+  // 次にねらう場所（道の先かカップ）が画面の上に来るように回す
+  if (camT.ball !== M.players[M.turn].ball) camT = { ball: M.players[M.turn].ball, t: GC.target(C, b) };
+  const dx = camT.t.x - b.x, dy = camT.t.y - b.y, d = Math.hypot(dx, dy);
   const rot = d > 0.5 ? Math.atan2(dy, dx) : cam.rot;
   const ux = Math.cos(rot), uy = Math.sin(rot);
-  const vh = clamp(d * 1.5 + 22, 32, 240);
+  // 3人以上はスコア欄が縦に長いので、カップが隠れないように少し引いて見る
+  const vh = clamp(d * (M.players.length > 2 ? 1.75 : 1.5) + 22, 32, 270);
   const off = Math.min(d / 2, vh * 0.28);
   return { x: b.x + ux * off, y: b.y + uy * off, vh, rot };
 }
@@ -728,7 +799,7 @@ setInterval(() => {
   if (anim && now - lastStep > 300) stepAnim(Math.min(1, (now - lastStep) / 1000) * 2);
 }, 250);
 let menuC = null, menuImg = null;
-function menuScene() { menuC = GC.makeHole(20261209, 4); menuImg = renderCourse(menuC); }
+function menuScene() { menuC = GC.makeHole(20261209, 8); menuImg = renderCourse(menuC); }
 function drawMenuBg(now) {
   if (!menuC) menuScene();
   const t = (now / 1000 * 8) % (menuC.L + 40) - 20;
@@ -745,9 +816,13 @@ function drawCourse(C, im) {
   const k = Hh / cam.vh;
   ctx.save();
   ctx.translate(W / 2, Hh / 2); ctx.scale(k, -k); ctx.rotate(cam.th); ctx.translate(-cam.x, -cam.y);
-  ctx.translate(im.xa, im.yb); ctx.scale(1 / im.PX, -1 / im.PX);
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(im.cv, 0, 0);
+  for (const m of k > 4 ? [im, im.near] : [im]) {
+    ctx.save();
+    ctx.translate(m.xa, m.yb); ctx.scale(1 / m.PX, -1 / m.PX);
+    ctx.drawImage(m.cv, 0, 0);
+    ctx.restore();
+  }
   ctx.restore();
 }
 function drawPin(C, now) {
@@ -792,9 +867,10 @@ function draw(now) {
   M.players.forEach((p, i) => {
     if (p.done && !(anim && M.turn === i)) return;
     const b = ballNow(i);
-    const other = M.players[1 - i];
-    const same = !anim && !other.done && Math.hypot(other.ball.x - p.ball.x, other.ball.y - p.ball.y) * k < 10;
-    const off = same ? (i ? 6 : -6) : 0;
+    // 同じ場所に重なったボールは横に並べる
+    const near = (q, px) => !q.done && Math.hypot(q.ball.x - p.ball.x, q.ball.y - p.ball.y) * k < px;
+    const same = anim ? [i] : M.players.map((q, j) => j).filter(j => j === i || near(M.players[j], 10));
+    const off = (same.indexOf(i) - (same.length - 1) / 2) * 12;
     const [gx, gy] = w2s(b.x, b.y);
     const X = gx + off, Y = gy - b.z * k * 0.5, r = 5 + Math.min(6, b.z * 0.25);
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(gx + off + 1.5, gy + 1.5, 5, 3.5, 0, 0, 7); ctx.fill();
@@ -804,7 +880,10 @@ function draw(now) {
     ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'center';
     const nm = p.name.length > 8 ? p.name.slice(0, 8) + '…' : p.name;
     const tw = ctx.measureText(nm).width + 10;
-    const ty = Y + 24 + (i === M.turn ? 0 : 16);
+    // 近くにいる人の名前は縦にずらす（打つ人が一番上）
+    const pri = (j) => (j === M.turn ? -1 : j);
+    const slot = M.players.filter((q, j) => j !== i && !(anim && j === M.turn) && pri(j) < pri(i) && near(q, 80)).length;
+    const ty = Y + 24 + slot * 16 + (M.phase === 'aim' ? 10 : 0);
     ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.fillRect(X - tw / 2, ty - 12, tw, 16);
     ctx.fillStyle = COLORS[i]; ctx.fillText(nm, X, ty);
   });
@@ -862,7 +941,10 @@ const sfx = (() => {
 })();
 
 // ===== ルーム対戦（PeerJS：合言葉から部屋の番号を作り、先に来た人がホスト） =====
-const Net = { peer: null, conn: null, host: false, open: false, oppName: '', timer: 0, gen: 0 };
+// 2〜4人。ゲストはホストとだけつながり、ホストがほかのゲストへ中継する（全員に同じ順番で届く）
+// guests（ホスト用）＝[{ c：接続, name, idx：試合での番号 }]　conn（ゲスト用）＝ホストとの接続
+// members＝部屋にいる人の名前（空ならプレイヤー番号で表示）　me＝自分の番号
+const Net = { peer: null, conn: null, guests: [], members: [], me: 0, host: false, open: false, timer: 0, gen: 0 };
 function loadPeer() {
   return new Promise((res, rej) => {
     if (window.Peer) return res();
@@ -879,7 +961,7 @@ async function enterRoom() {
   store.set('golf.name', $('gfName').value.trim().slice(0, 12));
   sfx.unlock();
   leaveRoom();
-  show('gfRoom'); $('gfRoomStart').hidden = true;
+  show('gfRoom');
   roomMsg(tr('connecting'));
   const gen = ++Net.gen;
   try { await loadPeer(); } catch (e) { roomMsg(tr('loadFail'), true); return; }
@@ -889,11 +971,10 @@ async function enterRoom() {
   Net.roomId = id;
   const p = new Peer(id);
   Net.peer = p;
-  p.on('open', () => { if (gen !== Net.gen) return; Net.host = true; roomMsg(tr('hostWait')); });
+  p.on('open', () => { if (gen !== Net.gen) return; Net.host = true; syncRoom(); });
   p.on('connection', (c) => {
     if (gen !== Net.gen) return;
-    if (Net.conn && Net.open) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 800); }); return; }
-    bindConn(c, gen);
+    bindGuest(c, gen);
   });
   p.on('error', (e) => {
     if (gen !== Net.gen) return;
@@ -907,67 +988,150 @@ function joinAsGuest(id, gen) {
   Net.peer = p;
   p.on('open', () => {
     if (gen !== Net.gen) return;
-    bindConn(p.connect(id, { reliable: true }), gen);
+    bindHost(p.connect(id, { reliable: true }), gen);
     Net.timer = setTimeout(() => { if (gen === Net.gen && !Net.open) roomMsg(tr('netFail', { e: 'timeout' }), true); }, 12000);
   });
   p.on('error', (e) => { if (gen === Net.gen && !M) roomMsg(tr('netFail', { e: e.type }), true); });
 }
-function bindConn(c, gen) {
+// ホスト側：来た人を受け入れる
+function bindGuest(c, gen) {
+  let g = null;
+  const lost = () => { if (gen === Net.gen && g && Net.guests.includes(g)) guestLeft(g); };
+  c.on('data', (d) => {
+    if (gen !== Net.gen || !d || typeof d !== 'object') return;
+    if (d.t === 'hi' && !g) {
+      const no = M ? 'playing' : Net.guests.length >= MAX_PLAYERS - 1 ? 'full' : '';
+      if (no) { c.send({ t: no }); setTimeout(() => c.close(), 800); return; }
+      g = { c, name: cleanName(d.name), idx: -1 };
+      Net.guests.push(g);
+      syncRoom();
+    } else if (g && Net.guests.includes(g)) {
+      if (d.t === 'bye') lost(); else onGuest(g, d);
+    }
+  });
+  c.on('close', lost);
+  c.on('error', lost);
+}
+// ゲスト側：ホストにつなぐ
+function bindHost(c, gen) {
   Net.conn = c;
   c.on('open', () => {
     if (gen !== Net.gen) return;
     Net.open = true; clearTimeout(Net.timer);
-    c.send({ t: 'hi', v: 1, name: myName() });
+    c.send({ t: 'hi', v: 2, name: myRawName() });
   });
-  c.on('data', (d) => { if (gen === Net.gen) onNet(d); });
-  const lost = () => {
-    if (gen !== Net.gen || Net.conn !== c) return;
-    Net.open = false; Net.conn = null;
-    if (M && M.mode === 'room') { clearTimers(); anim = null; M = null; showMenu(); show('gfRoom'); $('gfRoomStart').hidden = true; roomMsg(tr('lost'), true); leaveRoom(true); }
-    else if (Net.host) { $('gfRoomStart').hidden = true; roomMsg(tr('hostWait')); }
-  };
+  const lost = () => { if (gen === Net.gen && Net.conn === c) roomLost(); };
+  c.on('data', (d) => {
+    if (gen !== Net.gen || !d || typeof d !== 'object') return;
+    if (d.t === 'bye') lost(); else onHost(d);
+  });
   c.on('close', lost);
   c.on('error', lost);
 }
-Net.send = (m) => { if (Net.conn && Net.open) { try { Net.conn.send(m); } catch (e) {} } };
+const cleanName = (v) => String(v || '').trim().slice(0, 12);
+const memberName = (i) => (i === Net.me ? myName() : Net.members[i] || tr('pN', { i: i + 1 }));
+function sendTo(c, m) { try { c.send(m); } catch (e) {} }
+// ホストは全員へ（except を除く）、ゲストはホストへ
+Net.send = (m, except) => {
+  if (Net.host) Net.guests.forEach(g => { if (g !== except) sendTo(g.c, m); });
+  else if (Net.conn && Net.open) sendTo(Net.conn, m);
+};
+// 待合室：いまいる人を全員に知らせる（ホスト）
+function syncRoom() {
+  Net.members = [myRawName(), ...Net.guests.map(g => g.name)];
+  Net.me = 0;
+  Net.guests.forEach((g, k) => sendTo(g.c, { t: 'room', names: Net.members, you: k + 1 }));
+  paintMembers();
+}
+function paintMembers() {
+  if (!Net.members.length) { $('gfMembers').innerHTML = ''; $('gfRoomStart').hidden = true; return; }
+  $('gfMembers').innerHTML = Net.members.map((n, i) => `<li>${dot(i)}${esc(memberName(i))}${i === Net.me && myRawName() ? ` <small>(${esc(tr('you'))})</small>` : ''}</li>`).join('');
+  const ready = Net.host && Net.guests.length > 0;
+  $('gfRoomStart').hidden = !ready;
+  roomMsg(ready ? tr('hostReady', { k: Net.members.length }) : Net.host ? tr('hostWait') : tr('guestWait', { n: memberName(0) }));
+}
+// 部屋がなくなった（ホストが抜けた／自分以外みんな抜けた）
+function roomLost() {
+  if (M && M.mode === 'room' && (M.phase === 'matchEnd' || (M.hi === M.holes.length - 1 && M.players.every(p => p.done)))) {
+    M.closed = true; leaveRoom(true); paintAgain(); return; // 結果は見られるように残す
+  }
+  if (M && M.mode === 'room') { clearTimers(); anim = null; drag = null; M = null; showMenu(); }
+  leaveRoom(true);
+  show('gfRoom'); roomMsg(tr('lost'), true);
+}
+// だれかが抜けた。残りの人で続ける（抜けた人の番が来たら、そのホールはギブアップの打数で終わりにする）
+function guestLeft(g) {
+  Net.guests = Net.guests.filter(x => x !== g);
+  try { g.c.close(); } catch (e) {}
+  if (!M || M.mode !== 'room') { syncRoom(); return; }
+  if (!Net.guests.length) { roomLost(); return; }
+  Net.send({ t: 'left', i: g.idx });
+  playerLeft(g.idx);
+  maybeRematch();
+}
+function playerLeft(i) {
+  const p = M && M.players[i];
+  if (!p || p.gone) return;
+  p.gone = true;
+  toast(tr('left', { n: p.name }), 1800);
+  paintAgain();
+  pumpNet();
+}
 function leaveRoom(keepMsg) {
+  Net.send({ t: 'bye' });
   Net.gen++;
   clearTimeout(Net.timer);
-  if (Net.conn) { try { Net.send({ t: 'bye' }); Net.conn.close(); } catch (e) {} }
-  if (Net.peer) { try { Net.peer.destroy(); } catch (e) {} }
-  Net.peer = null; Net.conn = null; Net.open = false; Net.host = false;
+  const p = Net.peer;
+  // すぐ切ると「抜けます」が届かないことがあるので、少し待ってから切る
+  if (p) setTimeout(() => { try { p.destroy(); } catch (e) {} }, 300);
+  Net.peer = null; Net.conn = null; Net.guests = []; Net.members = []; Net.me = 0; Net.open = false; Net.host = false;
+  if (built && !keepMsg) roomMsg('');
+  if (built) paintMembers();
 }
 const num = (v) => typeof v === 'number' && isFinite(v);
-function onNet(d) {
-  if (!d || typeof d !== 'object') return;
-  if (d.t === 'full') { roomMsg(tr('full'), true); leaveRoom(true); return; }
-  if (d.t === 'hi') {
-    Net.oppName = String(d.name || '').slice(0, 12) || '???';
-    if (Net.host) { roomMsg(tr('joined', { n: Net.oppName })); $('gfRoomStart').hidden = false; }
-    else roomMsg(tr('guestWait', { n: Net.oppName }));
-    return;
-  }
-  if (d.t === 'bye') return;
-  if (d.t === 'start' && !Net.host && num(d.seed) && [3, 6, 9].includes(d.holes)) {
-    startMatch('room', d.seed >>> 0, d.holes, [{ name: Net.oppName, kind: 'net' }, { name: myName(), kind: 'me' }]);
-    return;
-  }
-  if (d.t === 'again' && M && M.mode === 'room') {
-    M.again[Net.host ? 1 : 0] = true;
-    if (M.phase === 'matchEnd') { $('gfEndMsg').hidden = false; $('gfEndMsg').textContent = M.again[Net.host ? 0 : 1] ? tr('againWait') : tr('oppAgain'); }
+const isShot = (d) => num(d.ang) && num(d.pow) && num(d.ex) && num(d.ey) && Object.hasOwn(GC.CLUBS, d.club) && ['rest', 'holed', 'water', 'oob'].includes(d.st);
+// ホストに届いたもの（送った人の番号はホストがつけ直して、ほかの人へ中継）
+function onGuest(g, d) {
+  if (!M || M.mode !== 'room') return;
+  if (d.t === 'shot' && isShot(d)) {
+    const m = { t: 'shot', i: g.idx, club: d.club, ang: d.ang, pow: d.pow, ex: d.ex, ey: d.ey, st: d.st };
+    Net.send(m, g);
+    netQueue.push(m); pumpNet();
+  } else if (d.t === 'again') {
+    Net.send({ t: 'again', i: g.idx }, g);
+    M.again[g.idx] = true;
+    paintAgain(g.idx);
     maybeRematch();
+  }
+}
+// ゲストに届いたもの
+function onHost(d) {
+  if (d.t === 'full' || d.t === 'playing') { leaveRoom(true); roomMsg(tr(d.t), true); return; }
+  const okNames = Array.isArray(d.names) && d.names.length >= 2 && d.names.length <= MAX_PLAYERS && Number.isInteger(d.you) && d.you > 0 && d.you < d.names.length;
+  if ((d.t === 'room' || d.t === 'start') && okNames) {
+    Net.members = d.names.map(cleanName); Net.me = d.you;
+    if (d.t === 'room') { if (!M) paintMembers(); }
+    else if (num(d.seed) && [3, 6, 9].includes(d.holes)) startRoomMatch(d.seed >>> 0, d.holes);
     return;
   }
-  if (d.t === 'shot' && M && M.mode === 'room' && num(d.ang) && num(d.pow) && num(d.ex) && num(d.ey) && GC.CLUBS[d.club] && ['rest', 'holed', 'water', 'oob'].includes(d.st)) {
-    netQueue.push(d);
-    pumpNet();
-  }
+  if (!M || M.mode !== 'room' || !Number.isInteger(d.i) || !M.players[d.i] || d.i === Net.me) return;
+  if (d.t === 'left') playerLeft(d.i);
+  else if (d.t === 'again') { M.again[d.i] = true; paintAgain(d.i); }
+  else if (d.t === 'shot' && isShot(d)) { netQueue.push(d); pumpNet(); }
 }
 // 相手の打球は、こちらが「相手の番を待っている」ときにだけ再生する（ずれ防止）
 function pumpNet() {
-  if (!M || M.phase !== 'wait' || !netQueue.length) return;
-  const d = netQueue.shift();
+  if (!M || M.phase !== 'wait') return;
   const p = cur();
+  while (netQueue.length && netQueue[0].i !== M.turn) {
+    if (p.gone) break; // 抜けた人を飛ばしたあとの打球なので、残しておく
+    netQueue.shift();
+  }
+  if (!netQueue.length || netQueue[0].i !== M.turn) {
+    if (p.gone) { p.done = true; p.quit = true; p.strokes = maxStrokes(); advance(300); }
+    return;
+  }
+  const d = netQueue.shift();
   const from = { x: p.ball.x, y: p.ball.y };
   const sh = { club: d.club, ang: d.ang, pow: d.pow };
   const r = GC.simulate(M.C, from, sh, M.C.wind, true);
@@ -980,14 +1144,19 @@ function pumpNet() {
   play(from, sh, r);
 }
 function hostStart() {
-  if (!Net.host || !Net.open) return;
-  store.set('golf.name', $('gfName').value.trim().slice(0, 12));
+  if (!Net.host || !Net.guests.length) return;
+  store.set('golf.name', myRawName());
   const seed = (Math.random() * 4294967296) >>> 0;
-  Net.send({ t: 'start', seed, holes: opts.holes });
-  startMatch('room', seed, opts.holes, [{ name: myName(), kind: 'me' }, { name: Net.oppName, kind: 'net' }]);
+  Net.members = [myRawName(), ...Net.guests.map(g => g.name)];
+  Net.guests.forEach((g, k) => { g.idx = k + 1; sendTo(g.c, { t: 'start', seed, holes: opts.holes, names: Net.members, you: k + 1 }); });
+  startRoomMatch(seed, opts.holes);
 }
+function startRoomMatch(seed, holes) {
+  startMatch('room', seed, holes, Net.members.map((n, i) => ({ name: memberName(i), kind: i === Net.me ? 'me' : 'net' })));
+}
+// 残っている全員が「もう一度」を押したら、ホストが次の試合を始める
 function maybeRematch() {
-  if (M && M.again[0] && M.again[1] && Net.host) hostStart();
+  if (M && Net.host && M.phase === 'matchEnd' && M.players.every((p, i) => p.gone || M.again[i])) hostStart();
 }
 
 // ===== 開く・閉じる（index.html のページ切り替えから呼ばれる） =====

@@ -9,7 +9,7 @@ const K = (s) => s.replace('W A S D', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>
 // [日本語, English, 한국어, 中文]
 const D = {
   // ===== 一覧ページ =====
-  golfDesc: ['上から見たゴルフで1対1。AI（5段階）か、合言葉で友達と対戦。', 'One-on-one top-down golf. Play the AI (5 levels) or a friend with a password.', '위에서 보는 1대1 골프. AI(5단계) 또는 암호로 친구와 대전.', '俯视角一对一高尔夫。可与AI（5个等级）或用暗号与朋友对战。'],
+  golfDesc: ['上から見たゴルフの対戦（2〜4人）。AI（5段階）か、合言葉で友達と対戦。', 'Top-down golf for 2 to 4 players. Play the AI (5 levels) or friends with a password.', '위에서 보는 골프 대전(2~4인). AI(5단계) 또는 암호로 친구와 대전.', '俯视角高尔夫对战（2～4人）。可与AI（5个等级）或用暗号与朋友对战。'],
   tag2d: ['2D', '2D', '2D', '2D'],
   tagVs: ['対戦', 'Versus', '대전', '对战'],
   loading: ['読み込み中…', 'Loading…', '불러오는 중…', '加载中…'],

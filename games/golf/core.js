@@ -42,67 +42,110 @@ const CLUB_ORDER = ['wood', 'iron', 'putter'];
 // 打つ場所による強さの割合（バンカー・ラフからは飛ばない）
 function lieMul(surf, club) {
   if (club === 'putter') return surf === 'green' ? 1 : surf === 'sand' ? 0.4 : surf === 'rough' ? 0.7 : 1;
-  return surf === 'sand' ? 0.55 : surf === 'rough' ? 0.85 : 1;
+  return surf === 'sand' ? 0.5 : surf === 'rough' ? 0.7 : 1;
 }
 
 // ===== コース（1ホール）をつくる =====
-// フェアウェイは曲がった帯（中心線 cx(y)・半分の幅 fw(y)）、グリーンは円、バンカー・池は楕円
+// 1ホール 7〜10 打が目安の長いコース。フェアウェイは曲がりくねった帯（中心線 cx(y)）、グリーンは円、バンカー・池は楕円
+// 幅は道に直角に測った値を決め、斜めの所では横に q(y) 倍して使う（fw(y)・ob(y) は横に測った半分の幅）
+const LEN = { 7: [640, 720], 8: [770, 850], 9: [890, 980] }; // 道のりの長さ（m）
 function makeHole(seed, par) {
   const R = rng(seed);
-  const len = par === 3 ? 120 + R() * 55 : par === 4 ? 230 + R() * 80 : 340 + R() * 70;
-  const L = Math.round(len);
-  // 中心線：ティー（y=0）で x=0。ドッグレッグ（左右の曲がり）をサイン波で
-  const bend = (R() - 0.5) * (par === 3 ? 30 : 70);
-  const ph = R() * Math.PI;
-  const wav = 0.6 + R() * 0.8;
-  const cxRaw = (y) => bend * (Math.sin(ph + wav * Math.PI * y / L) - Math.sin(ph));
-  const fw0 = par === 3 ? 9 + R() * 3 : 12 + R() * 5;
+  const between = (a, b) => a + R() * (b - a);
+  const S = between(...(LEN[par] || LEN[8]));
+  // 中心線：大きな曲がり＋小さなうねり。ティー（y=0）で x=0
+  let a1 = between(65, 110); const w1 = between(1.4, 2.4) * Math.PI, p1 = R() * Math.PI * 2;
+  let a2 = between(8, 20); const w2 = between(3, 4.5) * Math.PI, p2 = R() * Math.PI * 2;
+  const raw = (t) => a1 * Math.sin(p1 + w1 * t) + a2 * Math.sin(p2 + w2 * t);
+  // 道のりが S になるように、縦の長さ L を決める
+  let L = S;
+  for (let k = 0; k < 10; k++) {
+    let len = 0, top = 0;
+    for (let i = 0; i < 200; i++) { const dx = raw((i + 1) / 200) - raw(i / 200); len += Math.hypot(L / 200, dx); top = Math.max(top, Math.abs(dx) / (L / 200)); }
+    L *= S / len;
+    if (top > 1.3) { a1 *= 1.3 / top; a2 *= 1.3 / top; } // 曲がりが急すぎると、近道だけで終わってしまう
+  }
+  L = Math.round(L);
+  // 1m ごとの表：中心線 X、道に直角な幅を横幅に直す倍率 Q、カップまでの道のり D
+  const X = [], Q = [], D = [];
+  for (let y = 0; y <= L; y++) X.push(raw(y / L) - raw(0));
+  for (let y = 0; y <= L; y++) { const a = Math.max(0, y - 2), b = Math.min(L, y + 2); Q.push(Math.hypot(1, (X[b] - X[a]) / (b - a))); }
+  D[L] = 0;
+  for (let y = L - 1; y >= 0; y--) D[y] = D[y + 1] + Math.hypot(1, X[y + 1] - X[y]);
+  const at = (T, y) => { const v = Math.min(Math.max(y, 0), L), i = Math.min(L - 1, Math.floor(v)); return T[i] + (T[i + 1] - T[i]) * (v - i); };
+  const fw0 = between(13, 17), fp = R() * 6.28;
   const C = {
-    par, L, seed,
+    par, L, seed, len: Math.round(D[0]),
     tee: { x: 0, y: 4 },
-    cup: { x: cxRaw(L), y: L },
-    greenR: 12 + R() * 4,
-    obW: 48,
-    yMin: -18, yMax: L + 32,
+    cup: { x: X[L], y: L },
+    greenR: between(12, 16),
+    obW: 68,
+    yMin: -25, yMax: L + 45,
     bunkers: [], waters: [],
-    cx: cxRaw,
-    fw: (y) => fw0 * (0.85 + 0.25 * Math.sin(y / 37 + ph)),
+    cx: (y) => at(X, y),
+    fw: (y) => fw0 * (0.85 + 0.3 * Math.sin(y / 41 + fp)) * at(Q, y),
+    ob: (y) => 68 * at(Q, y),
+    rem: (y) => at(D, y),
   };
-  const gc = { x: C.cup.x + (R() - 0.5) * 6, y: L + (R() - 0.3) * 6 }; // グリーンの中心（カップと少しずらす）
-  C.green = gc;
-
-  const farFrom = (x, y, r) => Math.hypot(x - C.tee.x, y - C.tee.y) > 28 + r && Math.hypot(x - gc.x, y - gc.y) > C.greenR + r + 2;
-  // 池
-  const wantWater = par === 3 ? R() < 0.5 : R() < 0.65;
-  if (wantWater) {
-    for (let t = 0; t < 20; t++) {
-      const cross = par === 3 || R() < 0.5; // フェアウェイを横切る池か、横にある池か
-      const y = par === 3 ? 35 + R() * (L - 75) : L * (0.3 + R() * 0.35);
-      const a = cross ? C.fw(y) + 6 + R() * 10 : 6 + R() * 8, b = cross ? 5 + R() * 7 : 10 + R() * 14;
-      const x = cross ? C.cx(y) + (R() - 0.5) * 8 : C.cx(y) + (R() < 0.5 ? -1 : 1) * (C.fw(y) + a * 0.6);
-      if (!farFrom(x, y, Math.max(a, b))) continue;
-      C.waters.push({ x, y, a, b, r: (R() - 0.5) * 0.5 });
-      break;
+  // グリーンの中心（カップは真ん中とは限らない）
+  const ga = R() * Math.PI * 2, gd = R() * C.greenR * 0.5;
+  const gc = C.green = { x: C.cup.x + Math.cos(ga) * gd, y: L + Math.sin(ga) * gd };
+  const farFrom = (x, y, r) => Math.hypot(x - C.tee.x, y - C.tee.y) > 28 + r && Math.hypot(x - gc.x, y - gc.y) > C.greenR + r + 3;
+  // 道の途中のしかけ：100〜140 m ごとに1か所
+  const yOf = (d) => { let y = 0; while (y < L && D[y] > d) y++; return y; }; // カップまでの道のりが d の所
+  const dir = (y) => { const a = Math.max(0, y - 3), b = Math.min(L, y + 3); return Math.atan2(b - a, X[b] - X[a]); }; // 道の向き
+  let prev = '';
+  for (let d = D[0] - between(75, 110); d > 60; d -= between(100, 140)) {
+    const y = yOf(d), th = dir(y), nx = Math.sin(th), ny = -Math.cos(th); // n＝道に直角（右）
+    const half = C.fw(y) / at(Q, y), side = R() < 0.5 ? -1 : 1;
+    const u = R();
+    const kind = u < 0.42 && prev !== 'cross' ? 'cross' : u < 0.7 ? 'side' : 'sand';
+    prev = kind;
+    const put = (list, o, a, b, rot) => {
+      const x = X[y] + nx * o, yy = y + ny * o;
+      if (farFrom(x, yy, Math.max(a, b))) list.push({ x, y: yy, a, b, r: rot });
+    };
+    if (kind === 'cross') put(C.waters, between(-6, 6), half + between(8, 22), between(9, 17), th - Math.PI / 2); // 道を横切る池
+    else if (kind === 'side') { // 横から食いこむ池と、反対側のバンカー
+      const w = between(12, 20);
+      put(C.waters, side * (half + w * 0.45), between(20, 34), w, th);
+      put(C.bunkers, -side * (half + 1), between(7, 12), between(3.5, 5.5), th);
+    } else { // 両側のバンカー（真ん中が狭い）
+      put(C.bunkers, side * half * 0.75, between(8, 13), between(4, 6.5), th);
+      put(C.bunkers, -side * (half + 1), between(7, 12), between(4, 6), th + between(-0.3, 0.3));
+      if (R() < 0.5) put(C.bunkers, side * half * 2, between(6, 10), between(4, 6), th);
     }
   }
-  // バンカー：グリーンのまわりに1〜2、フェアウェイのわきに0〜2
-  const gN = 1 + (R() < 0.6 ? 1 : 0);
+  // グリーンのまわり：バンカー3〜4（手前側が多い）、半分の確率で横に池
+  const back = dir(L) + Math.PI, gN = 3 + (R() < 0.5 ? 1 : 0);
   for (let k = 0; k < gN; k++) {
-    const an = -Math.PI / 2 + (R() - 0.5) * 2.4; // 手前側が多い
-    const d = C.greenR + 1.5;
-    C.bunkers.push({ x: gc.x + Math.cos(an) * d, y: gc.y + Math.sin(an) * d, a: 4 + R() * 3, b: 2.5 + R() * 1.5, r: an + Math.PI / 2 });
+    const an = back + (k - (gN - 1) / 2) * 1.15 + between(-0.25, 0.25);
+    const b = between(3, 4.5), dd = C.greenR + b;
+    C.bunkers.push({ x: gc.x + Math.cos(an) * dd, y: gc.y + Math.sin(an) * dd, a: between(5, 8), b, r: an + Math.PI / 2 });
   }
-  const fN = par === 3 ? 0 : Math.floor(R() * 3);
-  for (let k = 0; k < fN; k++) {
-    const y = L * (0.4 + R() * 0.4), side = R() < 0.5 ? -1 : 1;
-    const x = C.cx(y) + side * (C.fw(y) - 1 + R() * 3);
-    if (!farFrom(x, y, 6)) continue;
-    C.bunkers.push({ x, y, a: 3 + R() * 2.5, b: 6 + R() * 5, r: (R() - 0.5) * 0.4 });
+  if (R() < 0.5) {
+    const an = back + (R() < 0.5 ? -1 : 1) * between(1.9, 2.5), b = between(8, 13), dd = C.greenR + b + 4;
+    C.waters.push({ x: gc.x + Math.cos(an) * dd, y: gc.y + Math.sin(an) * dd, a: between(16, 24), b, r: an + Math.PI / 2 });
   }
   // 風（向きと強さ）
-  const ws = Math.round(R() * (par === 3 ? 5 : 7) * 2) / 2, wa = R() * Math.PI * 2;
+  const ws = Math.round(between(1, 8) * 2) / 2, wa = R() * Math.PI * 2;
   C.wind = { x: Math.cos(wa) * ws, y: Math.sin(wa) * ws, s: ws };
   return C;
+}
+// カップまでの残り（コースに沿った道のり。近くではまっすぐの距離）
+function remain(C, x, y) { return Math.max(Math.hypot(C.cup.x - x, C.cup.y - y), C.rem(y)); }
+// 次にねらう場所：カップが届く距離ならカップ、遠ければ道の先のフェアウェイ
+function target(C, b) {
+  const REACH = 150;
+  if (Math.hypot(C.cup.x - b.x, C.cup.y - b.y) <= REACH) return C.cup;
+  let far = null;
+  for (let y = Math.min(C.L, Math.floor(b.y + REACH)); y > b.y + 10; y -= 2) {
+    const x = C.cx(y);
+    if (Math.hypot(x - b.x, y - b.y) > REACH) continue;
+    if (!far) far = { x, y };
+    if (surfAt(C, x, y) === 'fairway') return { x, y };
+  }
+  return far || C.cup;
 }
 function inEll(e, x, y) {
   const dx = x - e.x, dy = y - e.y, c = Math.cos(e.r), s = Math.sin(e.r);
@@ -113,7 +156,7 @@ function surfAt(C, x, y) {
   if (y < C.yMin || y > C.yMax) return 'oob';
   const cy = Math.min(Math.max(y, 0), C.L);
   const off = Math.abs(x - C.cx(cy));
-  if (off > C.obW) return 'oob';
+  if (off > C.ob(cy)) return 'oob';
   for (const w of C.waters) if (inEll(w, x, y)) return 'water';
   for (const b of C.bunkers) if (inEll(b, x, y)) return 'sand';
   if (Math.hypot(x - C.green.x, y - C.green.y) <= C.greenR) return 'green';
@@ -208,31 +251,40 @@ function gauss(R) { let u = 0; for (let i = 0; i < 6; i++) u += R(); return (u -
 function aiShot(C, ball, level, wind, R = Math.random) {
   const P = AI_LEVELS[level] || AI_LEVELS[3];
   const w = P.wind ? wind : null;
-  const dx = C.cup.x - ball.x, dy = C.cup.y - ball.y, dist = Math.hypot(dx, dy), base = Math.atan2(dy, dx);
+  const dist = Math.hypot(C.cup.x - ball.x, C.cup.y - ball.y), T = target(C, ball), base = Math.atan2(T.y - ball.y, T.x - ball.x), left = remain(C, ball.x, ball.y);
   const surf = surfAt(C, ball.x, ball.y);
   const cost = (sh) => {
     const r = simulate(C, ball, sh, w, false);
     if (r.st === 'holed') return -20;
-    if (r.st === 'water' || r.st === 'oob') return dist + 45;
-    let c = Math.hypot(r.x - C.cup.x, r.y - C.cup.y);
+    if (r.st === 'water' || r.st === 'oob') return left + 45;
+    let c = remain(C, r.x, r.y);
     const s = surfAt(C, r.x, r.y);
-    if (s === 'sand') c += 12; else if (s === 'rough') c += 5;
+    if (s === 'sand') c += 25; else if (s === 'rough') c += 12;
+    // 池・OB のすぐそばは、少しブレると落ちるので避ける
+    for (const [ox, oy] of [[7, 0], [-7, 0], [0, 7], [0, -7]]) { const e = surfAt(C, r.x + ox, r.y + oy); if (e === 'water' || e === 'oob') { c += 18; break; } }
     return c;
   };
   const bad = surf === 'sand' || surf === 'rough'; // バンカー・ラフからはパターだと進まない
   const clubs = surf === 'green' ? ['putter'] : dist < 16 ? (bad ? ['iron', 'putter'] : ['putter']) : dist < 40 ? ['putter', 'iron'] : dist < 150 ? ['iron', 'wood'] : ['wood', 'iron'];
   const spread = clubs[0] === 'putter' ? 0.15 : 0.9; // 曲がったコースでは、カップの方向からずらして狙う
   let best = null, bc = Infinity;
+  const cand = [];
   for (let i = 0; i < P.n; i++) {
     const club = clubs[Math.floor(R() * clubs.length)];
     const sh = { club, ang: base + (R() - 0.5) * 2 * spread, pow: 0.05 + R() * 0.95 };
-    const c = cost(sh);
-    if (c < bc) { bc = c; best = sh; }
+    cand.push([cost(sh), sh]);
   }
+  // 自分のブレも考えて選ぶ（少しずれただけで池に落ちる打ち方を避ける）
+  const da = P.sa * Math.PI / 180, dp = P.sp;
+  const safe = (sh) => (sh.club === 'putter' ? cost(sh)
+    : (cost(sh) + cost({ ...sh, ang: sh.ang + da, pow: Math.min(1, sh.pow * (1 + dp)) }) + cost({ ...sh, ang: sh.ang - da, pow: sh.pow * (1 - dp) })) / 3);
+  cand.sort((a, b) => a[0] - b[0]);
+  for (const [, sh] of cand.slice(0, 8)) { const c = safe(sh); if (c < bc) { bc = c; best = sh; } }
   // 一番よかった打ち方のまわりを細かく探す
-  for (let i = 0, sc = 1; i < P.n; i++, sc *= 0.985) {
+  const n2 = Math.min(150, P.n);
+  for (let i = 0, sc = 1; i < n2; i++, sc *= 0.985) {
     const sh = { club: best.club, ang: best.ang + (R() - 0.5) * 0.12 * sc, pow: Math.max(0.02, Math.min(1, best.pow + (R() - 0.5) * 0.2 * sc)) };
-    const c = cost(sh);
+    const c = safe(sh);
     if (c < bc) { bc = c; best = sh; }
   }
   // 腕前のぶんだけブレる
@@ -249,11 +301,11 @@ function makeMatch(seed, holes) {
   const list = [];
   for (let i = 0; i < holes; i++) {
     const r = R();
-    const par = r < 0.3 ? 3 : r < 0.75 ? 4 : 5;
+    const par = r < 0.35 ? 7 : r < 0.75 ? 8 : 9;
     list.push({ par, seed: (hashStr('hole' + i, seed) ^ Math.floor(R() * 4294967296)) >>> 0 });
   }
   return list;
 }
 
-window.GolfCore = { rng, hashStr, SURF, CLUBS, CLUB_ORDER, lieMul, makeHole, surfAt, inEll, simulate, preview, aiShot, AI_LEVELS, makeMatch };
+window.GolfCore = { rng, hashStr, SURF, CLUBS, CLUB_ORDER, lieMul, makeHole, remain, target, surfAt, inEll, simulate, preview, aiShot, AI_LEVELS, makeMatch };
 })();
