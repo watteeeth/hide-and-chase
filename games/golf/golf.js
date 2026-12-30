@@ -5,7 +5,7 @@
 'use strict';
 const GC = window.GolfCore;
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const ROOM_PREFIX = 'webgame-golf5-'; // 通信の形が違う版とつながらないように変える（golf1＝横から見た版、golf2＝2人だけの版、golf3＝コースが短い版、golf4＝曲がりがゆるい版）
+const ROOM_PREFIX = 'webgame-golf6-'; // 通信の形が違う版とつながらないように変える（golf1＝横から見た版、golf2＝2人だけの版、golf3＝コースが短い版、golf4＝曲がりがゆるい版、golf5＝グリーンが平らな版）
 const MAX_PLAYERS = 4;
 
 // ===== 言葉（[日本語, English, 한국어, 中文]） =====
@@ -33,6 +33,8 @@ const D = {
   how1: ['画面のどこかを押して、打ちたい方向と<b>反対</b>に引っぱって離すと打てます（パチンコと同じ）。引く長さが強さ。丸い印が落ちる場所の目安（風は入っていません）', 'Press anywhere, pull <b>away</b> from where you want to hit, and let go (like a slingshot). Longer pull = more power', '아무 곳이나 누르고 치고 싶은 방향의 <b>반대</b>로 당겼다 놓으면 칩니다(새총처럼). 길게 당길수록 강하게', '按住屏幕任意处，向想打方向的<b>反方向</b>拉再松开即可击球（像弹弓一样）。拉得越长力量越大'],
   how2: ['クラブ：ウッド＝遠くへ　アイアン＝ねらって　パター＝転がす（グリーンで）。キー 1・2・3 でも切り替え', 'Clubs: Wood = long, Iron = accurate, Putter = roll (on the green). Keys 1, 2, 3 also switch', '클럽: 우드 = 멀리, 아이언 = 정확하게, 퍼터 = 굴리기(그린에서). 1·2·3 키로도 변경', '球杆：木杆＝远距离，铁杆＝精准，推杆＝滚动（在果岭上）。也可按 1、2、3 切换'],
   how3: ['風に流されます。池・OB は1打罰で打った場所から。バンカーとラフからは飛びにくい', 'Wind pushes the ball. Water or out of bounds = 1 penalty stroke, replay from the same spot. Sand and rough cut your distance', '바람에 밀립니다. 연못·OB는 1벌타 후 친 자리에서. 벙커·러프에서는 덜 날아갑니다', '球会被风吹偏。落水或出界罚1杆，从原处重打。沙坑和长草区打不远'],
+  how5: ['グリーンには傾きがあります。流れる<b>矢印の方へ</b>ボールが曲がり、矢印が濃いほど急です。丸い印は平らなときの目安なので、曲がる分だけずらして打ちます', 'Greens are sloped. The ball breaks <b>the way the arrows flow</b>; bolder arrows are steeper. The ring assumes a flat green, so aim off to allow for the break', '그린에는 경사가 있습니다. 흐르는 <b>화살표 쪽으로</b> 공이 휘고, 진할수록 가파릅니다. 둥근 표시는 평평할 때 기준이니 휘는 만큼 빗겨 치세요', '果岭有坡度。球会<b>向箭头流动的方向</b>弯，箭头越深坡越陡。圆形标记按平地计算，请按弯曲量偏移瞄准'],
+  slopeNote: ['矢印の方へ曲がる', 'Breaks along the arrows', '화살표 쪽으로 휨', '球向箭头方向弯'],
   how4: ['PC：← → で向き、↑ ↓ で強さ、スペースで打つ。打ったあと画面を押すと早送り', 'PC: ← → direction, ↑ ↓ power, Space to hit. Tap during a shot to fast-forward', 'PC: ← → 방향, ↑ ↓ 세기, 스페이스로 치기. 공이 날 때 누르면 빨리 감기', 'PC：← → 方向，↑ ↓ 力度，空格击球。球飞行时点击可快进'],
   adSlot: ['<b>広告スペース</b>ここに広告が入ります（今は見本の枠です）', '<b>Ad space</b>An ad will go here (this is a sample slot)', '<b>광고 공간</b>여기에 광고가 들어갑니다(지금은 견본)', '<b>广告位</b>这里将放置广告（目前为示例）'],
   wood: ['ウッド', 'Wood', '우드', '木杆'], iron: ['アイアン', 'Iron', '아이언', '铁杆'], putter: ['パター', 'Putter', '퍼터', '推杆'],
@@ -200,7 +202,7 @@ const HTML = `
     <div class="gfRow"><button class="gfBtn sub" id="gfStartLocal" data-g="start"></button></div>
 
     <h2 data-g="howTo"></h2>
-    <ul><li data-g="how1"></li><li data-g="how2"></li><li data-g="how3"></li><li data-g="how4"></li></ul>
+    <ul><li data-g="how1"></li><li data-g="how2"></li><li data-g="how3"></li><li data-g="how5"></li><li data-g="how4"></li></ul>
     <div class="gfAd" data-g="adSlot"></div>
   </div>
 </div>
@@ -648,6 +650,7 @@ function paintAim() {
   let html = `${esc(tr('power'))} <b>${Math.round(a.pow * 100)}%</b>　${esc(tr(pv.roll ? 'rollTo' : 'carry', { d }))}`;
   const lm = GC.lieMul(s, M.club);
   if (lm < 1 && (s === 'sand' || s === 'rough')) html += `<br><small>${esc(tr('lie', { s: tr(s), p: Math.round(lm * 100) }))}</small>`;
+  if (pv.roll && s === 'green') html += `<br><small>${esc(tr('slopeNote'))}</small>`;
   el.innerHTML = html;
 }
 function toast(msg, ms) {
@@ -659,7 +662,7 @@ function toast(msg, ms) {
 
 // ===== コースの絵（ホールごとに1回、1ピクセルずつ地面の種類を調べて塗る） =====
 const SURF_RGB = { tee: [111, 208, 92], fairway: [98, 194, 79], rough: [63, 143, 58], sand: [232, 213, 155], green: [127, 220, 106], water: [47, 134, 214], oob: [38, 84, 38] };
-// 全体の絵と、近くで見てもぼやけないグリーンまわりの細かい絵の2枚
+// 全体の絵と、近くで見てもぼやけない細かい絵（グリーンのまわり・池・バンカー）
 function renderCourse(C) {
   const xa = C.box.xa - 16, xb = C.box.xb + 16, ya = C.box.ya - 16, yb = C.box.yb + 16;
   const im = paintArea(C, xa, ya, xb, yb, Math.min(3, 3000 / (yb - ya), Math.sqrt(3e6 / ((yb - ya) * (xb - xa)))));
@@ -681,51 +684,81 @@ function renderCourse(C) {
   g.fillStyle = '#fff';
   for (const tx of [-3, 3]) { const [px, py] = toPx(C.tee.x + tx, C.tee.y + 2); g.beginPath(); g.arc(px, py, 0.5 * PX, 0, 7); g.fill(); }
   const q = C.greenR + 12;
-  im.near = paintArea(C, C.green.x - q, C.green.y - q, C.green.x + q, C.green.y + q, 10);
+  // 細かい絵は1コマに1枚ずつ、ボールに近いものから作る（ホールの始まりで待たせないため）
+  im.near = [];
+  im.todo = [...C.waters, ...C.bunkers].map(e => ({ x: e.x, y: e.y, make: () => { const o = e.reach + 3; return paintArea(C, e.x - o, e.y - o, e.x + o, e.y + o, 6, true); } }));
+  im.todo.push({ x: C.green.x, y: C.green.y, make: () => paintArea(C, C.green.x - q, C.green.y - q, C.green.x + q, C.green.y + q, 10), last: true });
   return im;
 }
-function paintArea(C, xa, ya, xb, yb, PX) {
+// なめらかなむら（0〜1）。草や水面の濃淡に使う
+// 32×32 マスの繰り返し模様を最初に1回だけ作っておき、あとは引くだけ（毎ピクセル計算すると遅い）
+let mottleT = null;
+function mottle(x, y) {
+  if (!mottleT) {
+    const R = GC.rng(7), v = Array.from({ length: 1024 }, R), sm = (t) => t * t * (3 - 2 * t);
+    mottleT = new Float32Array(65536);
+    for (let b = 0; b < 256; b++) for (let a = 0; a < 256; a++) {
+      const i = a >> 3, j = b >> 3, u = sm((a & 7) / 8), w = sm((b & 7) / 8), at = (m, n) => v[((n & 31) << 5) | (m & 31)];
+      mottleT[(b << 8) | a] = (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - w) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * w;
+    }
+  }
+  return mottleT[((Math.floor(y * 8) & 255) << 8) | (Math.floor(x * 8) & 255)];
+}
+// cut：OB の近くは塗らない（全体の絵の木を消さないため）
+function paintArea(C, xa, ya, xb, yb, PX, cut) {
   const w = Math.ceil((xb - xa) * PX), h = Math.ceil((yb - ya) * PX);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d');
   const img = g.createImageData(w, h), d = img.data;
-  // GC.surfAt と同じ判定を、行ごとにまとめて速く計算する（1ピクセルずつ surfAt を呼ぶと1秒以上かかった）
-  const NAMES = ['oob', 'water', 'sand', 'green', 'tee', 'fairway', 'rough'];
-  const RGB = NAMES.map(n => SURF_RGB[n]);
-  const gx = C.green.x, gy = C.green.y, gr = C.greenR;
-  let prev = new Uint8Array(w).fill(255), row = new Uint8Array(w);
+  // 判定は GC.surfAt と同じ順番。ふちからの距離（m）も使って、岸・砂の段差・影をつける
+  const inRow = (e, y) => Math.abs(y - e.y) <= e.reach + 3 && e.x + e.reach + 3 > xa && e.x - e.reach - 3 < xb;
+  const edge = (e, x, y) => (1 - GC.depth(e, x, y)) * Math.min(e.a, e.b); // 中が＋、外が−
+  const deepest = (list, x, y) => { let m = -99; for (const e of list) m = Math.max(m, edge(e, x, y)); return m; };
+  const mix = (a, b, t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; for (let n = 0; n < 3; n++) col[n] = a[n] + (b[n] - a[n]) * t; };
+  const flat = (a) => { col[0] = a[0]; col[1] = a[1]; col[2] = a[2]; };
+  const col = [0, 0, 0];
+  const LX = -0.6, LY = 0.8; // 光は左上から
   for (let j = 0; j < h; j++) {
     const y = yb - (j + 0.5) / PX;
-    const ws = C.waters.filter(e => Math.abs(y - e.y) <= Math.max(e.a, e.b));
-    const bs = C.bunkers.filter(e => Math.abs(y - e.y) <= Math.max(e.a, e.b));
-    const g2 = gr * gr - (y - gy) * (y - gy);
-    const teeRow = y >= -2 && y <= 8;
+    const ws = C.waters.filter(e => inRow(e, y)), bs = C.bunkers.filter(e => inRow(e, y));
+    const grRow = inRow(C.green, y), teeRow = y >= -2 && y <= 8;
     for (let i = 0; i < w; i++) {
-      const x = xa + (i + 0.5) / PX;
-      const q = GC.near(C, x, y);
-      let k;
-      if (q.off > C.obW) k = 0;
-      else if (ws.length && ws.some(e => GC.inEll(e, x, y))) k = 1;
-      else if (bs.length && bs.some(e => GC.inEll(e, x, y))) k = 2;
-      else if ((x - gx) * (x - gx) <= g2) k = 3;
-      else if (teeRow && Math.abs(x - C.tee.x) <= 4) k = 4;
-      else if (q.off <= C.fw(q.s)) k = 5;
-      else k = 6;
-      row[i] = k;
-      const rgb = RGB[k];
+      const x = xa + (i + 0.5) / PX, o = (j * w + i) * 4;
+      const q = GC.near(C, x, y), off = q.off, qs = q.s;
+      if (cut && off > C.obW - 4) continue;
       const nz = (((i * 73856093) ^ (j * 19349663)) >>> 0) % 1000 / 1000;
+      const inn = off <= C.obW, wd = inn && ws.length ? deepest(ws, x, y) : -99, sd = inn && bs.length ? deepest(bs, x, y) : -99, gd = inn && grRow ? edge(C.green, x, y) : -99;
       let m = 1;
-      if (k === 5) m = Math.floor(q.s / 8) % 2 ? 0.94 : 1.02;
-      else if (k === 3) m = Math.floor((x + y) / 3) % 2 ? 0.96 : 1.02;
-      else if (k === 6 || k === 0) m = 0.93 + nz * 0.1;
-      else if (k === 2) m = 0.95 + nz * 0.07;
-      else if (k === 1) m = 0.92 + 0.08 * Math.sin(x * 0.7 + y * 0.3);
-      // ふち（種類が変わる所）を少し暗く
-      if (k !== 6 && ((i > 0 && row[i - 1] !== k) || (prev[i] !== 255 && prev[i] !== k))) m *= 0.8;
-      const o = (j * w + i) * 4;
-      d[o] = rgb[0] * m; d[o + 1] = rgb[1] * m; d[o + 2] = rgb[2] * m; d[o + 3] = 255;
+      if (off > C.obW) { flat(SURF_RGB.oob); m = 0.88 + mottle(x / 5, y / 5) * 0.16 + nz * 0.06; }
+      else if (wd >= 0) {
+        // 水：岸は浅くて明るく、中ほど深い色。岸ぎわに影、水面に細いさざ波
+        mix([92, 158, 172], [24, 84, 134], wd / 5);
+        const rip = mottle(x * 0.35 + y * 0.1, y * 1.5);
+        m = 0.93 + mottle(x / 6, y / 6) * 0.12 + (rip > 0.8 ? (rip - 0.8) * 0.7 : 0);
+        if (wd < 0.9 && deepest(ws, x + LX * 0.9, y + LY * 0.9) < 0) m *= 0.72;
+      } else if (sd >= 0) {
+        // 砂：光の来る側のふちは段差の影、反対側は明るい。まん中に向かって少しくぼむ
+        mix([240, 224, 176], [222, 202, 150], sd / 3);
+        m = 0.95 + nz * 0.06 + Math.sin((x * 0.8 + y * 0.5 + mottle(x / 3, y / 3) * 2) * 5) * 0.015;
+        if (deepest(bs, x + LX * 0.8, y + LY * 0.8) < 0) m *= 0.74;
+        else if (deepest(bs, x - LX * 0.6, y - LY * 0.6) < 0) m *= 1.06;
+      } else {
+        const stripe = Math.floor(qs / 8) % 2;
+        if (gd >= 0) {
+          // グリーン：傾きの向きで明るさを変える（光の方へ下る面は明るい）
+          const sl = GC.slopeAt(C, x, y);
+          flat(SURF_RGB.green);
+          m = (Math.floor((x + y) / 3) % 2 ? 0.985 : 1.01) * (1 + (sl.x * LX + sl.y * LY) * 0.4);
+        } else if (teeRow && Math.abs(x - C.tee.x) <= 4) flat(SURF_RGB.tee);
+        else if (gd > -1.4) { flat(SURF_RGB.fairway); m = 0.9; } // グリーンのふち（カラー）
+        else if (off <= C.fw(qs)) { flat(SURF_RGB.fairway); m = (stripe ? 0.94 : 1.01) + (mottle(x / 7, y / 7) - 0.5) * 0.06; }
+        else { flat(SURF_RGB.rough); m = 0.86 + mottle(x / 4, y / 4) * 0.16 + nz * 0.09; }
+        // 池の岸：土とぬれた草。バンカーのふち：伸びた草
+        if (wd > -1.6) { const t = 1 + wd / 1.6; if (wd > -0.5) flat([128, 112, 74]); m *= 1 - t * 0.22; }
+        else if (sd > -0.9) m *= 0.76 + nz * 0.08;
+      }
+      d[o] = col[0] * m; d[o + 1] = col[1] * m; d[o + 2] = col[2] * m; d[o + 3] = 255;
     }
-    const t = prev; prev = row; row = t;
   }
   g.putImageData(img, 0, 0);
   return { cv: c, xa, yb, PX };
@@ -808,13 +841,24 @@ function w2s(x, y) {
   const dx = x - cam.x, dy = y - cam.y, c = Math.cos(cam.th), s = Math.sin(cam.th), k = Hh / cam.vh;
   return [W / 2 + (dx * c - dy * s) * k, Hh / 2 - (dx * s + dy * c) * k];
 }
+function paintNext(im) {
+  const t = im.todo;
+  if (!t.length) return;
+  const d = (e) => Math.hypot(e.x - cam.x, e.y - cam.y);
+  let b = 0;
+  for (let i = 1; i < t.length; i++) if (d(t[i]) < d(t[b])) b = i;
+  const e = t.splice(b, 1)[0], pic = e.make();
+  if (e.last) im.green = pic; else im.near.push(pic);
+}
 function drawCourse(C, im) {
   ctx.fillStyle = '#25602a'; ctx.fillRect(0, 0, W, Hh);
   const k = Hh / cam.vh;
   ctx.save();
   ctx.translate(W / 2, Hh / 2); ctx.scale(k, -k); ctx.rotate(cam.th); ctx.translate(-cam.x, -cam.y);
   ctx.imageSmoothingEnabled = true;
-  for (const m of k > 4 ? [im, im.near] : [im]) {
+  for (const m of k > im.PX * 1.2 ? [im, ...im.near, ...(im.green ? [im.green] : [])] : [im]) {
+    // 画面に入らない細かい絵は飛ばす
+    if (m !== im) { const hw = m.cv.width / m.PX / 2, hh = m.cv.height / m.PX / 2; if (Math.hypot(m.xa + hw - cam.x, m.yb - hh - cam.y) > Math.hypot(hw, hh) + Math.hypot(W, Hh) / 2 / k) continue; }
     ctx.save();
     ctx.translate(m.xa, m.yb); ctx.scale(1 / m.PX, -1 / m.PX);
     ctx.drawImage(m.cv, 0, 0);
@@ -834,9 +878,31 @@ function drawPin(C, now) {
   ctx.fillStyle = '#e8372c';
   ctx.beginPath(); ctx.moveTo(cx, cy - pole); ctx.quadraticCurveTo(cx + 9, cy - pole + 3 + wave, cx + 18, cy - pole + 6); ctx.lineTo(cx, cy - pole + 12); ctx.fill();
 }
+// グリーンの傾き：下る方へ流れる矢印（グリーンの近くにいるときだけ）
+function drawSlope(C, now) {
+  const k = Hh / cam.vh, b = ballNow(M.turn);
+  if (Math.hypot(b.x - C.green.x, b.y - C.green.y) > C.greenR + 14 || k < 7) return;
+  const n = Math.ceil(C.green.reach / 3), f = (now / 1400) % 1;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const x = C.green.x + i * 3 + (j % 2 ? 1.5 : 0), y = C.green.y + j * 3;
+    if (GC.depth(C.green, x, y) > 0.93 || Math.hypot(x - C.cup.x, y - C.cup.y) < 1) continue;
+    const s = GC.slopeAt(C, x, y), v = Math.hypot(s.x, s.y);
+    if (v < 0.025) continue;
+    const ux = s.x / v, uy = s.y / v, L = 0.5 + Math.min(1, v / 0.45) * 1.1, o = (f - 0.5) * 1.2;
+    const [ax, ay] = w2s(x + ux * (o - L / 2), y + uy * (o - L / 2)), [ex, ey] = w2s(x + ux * (o + L / 2), y + uy * (o + L / 2));
+    const an = Math.atan2(ey - ay, ex - ax), h = Math.min(7, L * k * 0.4);
+    ctx.strokeStyle = `rgba(16,70,40,${(Math.sin(f * Math.PI) * (0.25 + Math.min(1, v / 0.45) * 0.6)).toFixed(2)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ex, ey);
+    ctx.moveTo(ex - Math.cos(an - 0.6) * h, ey - Math.sin(an - 0.6) * h); ctx.lineTo(ex, ey); ctx.lineTo(ex - Math.cos(an + 0.6) * h, ey - Math.sin(an + 0.6) * h);
+    ctx.stroke();
+  }
+}
 function draw(now) {
   const C = M.C, k = Hh / cam.vh;
+  paintNext(M.img);
   drawCourse(C, M.img);
+  drawSlope(C, now);
   drawPin(C, now);
   // 打つ前のねらい：落ちる場所までの線と印
   if (M.phase === 'aim' && isMyInput()) {

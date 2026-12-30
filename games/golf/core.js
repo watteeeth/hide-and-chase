@@ -80,6 +80,29 @@ function makePath(R, S) {
     if (ok || t > 300) return { X, Y, A, n, corners };
   }
 }
+// 自然な輪郭（池・バンカー・グリーン）：楕円を曲げて（bend：そら豆の形）、ふちをでこぼこ（amp）にする
+const TAB = 64;
+function blob(R, x, y, a, b, r, amp, bend) {
+  const w = [2, 3, 4, 5].map(k => [k, amp * (0.5 + R() * 0.7) / (k - 1) * 1.3, R() * 6.28]);
+  const T = new Float64Array(TAB + 1);
+  let mx = 0;
+  for (let i = 0; i < TAB; i++) {
+    let v = 1;
+    for (const [k, h, p] of w) v += h * Math.sin(k * i / TAB * 2 * Math.PI + p);
+    T[i] = v = Math.max(0.62, Math.min(1.35, v)); mx = Math.max(mx, v);
+  }
+  T[TAB] = T[0];
+  const reach = mx * Math.max(a, b) + Math.abs(bend) * b * mx * mx;
+  return { x, y, a, b, r, cos: Math.cos(r), sin: Math.sin(r), T, bend, reach };
+}
+// 中心で 0、ふちで 1、外は 1 より大きい（遠ければ 9）
+function depth(e, x, y) {
+  const dx = x - e.x, dy = y - e.y;
+  if (dx * dx + dy * dy > e.reach * e.reach * 1.7) return 9;
+  const u = (dx * e.cos + dy * e.sin) / e.a, v = (-dx * e.sin + dy * e.cos) / e.b - e.bend * (u * u - 0.35);
+  const q = (Math.atan2(v, u) / (2 * Math.PI) + 1) % 1 * TAB, i = Math.floor(q);
+  return Math.hypot(u, v) / (e.T[i] + (e.T[i + 1] - e.T[i]) * (q - i));
+}
 function makeHole(seed, par) {
   const R = rng(seed);
   const between = (a, b) => a + R() * (b - a);
@@ -102,11 +125,21 @@ function makeHole(seed, par) {
   // グリーンの中心（カップは真ん中とは限らない）
   const ga = R() * Math.PI * 2, gd = R() * C.greenR * 0.5;
   const gc = C.green = { x: C.cup.x + Math.cos(ga) * gd, y: C.cup.y + Math.sin(ga) * gd };
+  Object.assign(gc, blob(R, gc.x, gc.y, C.greenR * between(1, 1.15), C.greenR * between(0.88, 1), R() * 6.28, 0.07, between(-0.15, 0.15)));
+  // グリーンの傾き：全体のかたむき（tx,ty）＋こぶ・くぼみ2つ。単位はボールにかかる勢い（m/s²）
+  const sa = R() * Math.PI * 2, sm = between(0.18, 0.34);
+  C.slope = { tx: Math.cos(sa) * sm, ty: Math.sin(sa) * sm, bumps: [0, 1].map(() => {
+    const an = R() * 6.28, d = between(3, 10), w = between(4, 7);
+    return { x: gc.x + Math.cos(an) * d, y: gc.y + Math.sin(an) * d, w, h: (R() < 0.5 ? -1 : 1) * between(0.07, 0.17) * w / 0.6 };
+  }) };
+  const pond = (x, y, a, b, rot) => blob(R, x, y, a, b, rot, 0.1, between(-0.28, 0.28));
+  const trap = (x, y, a, b, rot) => blob(R, x, y, a, b, rot, 0.14, between(-0.32, 0.32));
   const farFrom = (x, y, r) => Math.hypot(x - C.tee.x, y - C.tee.y) > 28 + r && Math.hypot(x - gc.x, y - gc.y) > C.greenR + r + 3;
   // i＝道の点、o＝道から右へのずれ
   const put = (list, i, o, a, b, rot) => {
     const x = X[i] + Math.sin(A[i]) * o, y = Y[i] - Math.cos(A[i]) * o;
-    if (farFrom(x, y, Math.max(a, b))) list.push({ x, y, a, b, r: A[i] + rot });
+    const e = (list === C.waters ? pond : trap)(x, y, a, b, A[i] + rot);
+    if (farFrom(x, y, e.reach)) list.push(e);
   };
   // 曲がり角：内側（近道したい所）に池かバンカー
   for (const c of corners) {
@@ -134,12 +167,12 @@ function makeHole(seed, par) {
   const back = A[n] + Math.PI, gN = 3 + (R() < 0.5 ? 1 : 0);
   for (let k = 0; k < gN; k++) {
     const an = back + (k - (gN - 1) / 2) * 1.15 + between(-0.25, 0.25);
-    const b = between(3, 4.5), dd = C.greenR + b;
-    C.bunkers.push({ x: gc.x + Math.cos(an) * dd, y: gc.y + Math.sin(an) * dd, a: between(5, 8), b, r: an + Math.PI / 2 });
+    const b = between(3, 4.5), dd = C.greenR + b + 1;
+    C.bunkers.push(trap(gc.x + Math.cos(an) * dd, gc.y + Math.sin(an) * dd, between(5, 8), b, an + Math.PI / 2));
   }
   if (R() < 0.5) {
-    const an = back + (R() < 0.5 ? -1 : 1) * between(1.9, 2.5), b = between(8, 13), dd = C.greenR + b + 4;
-    C.waters.push({ x: gc.x + Math.cos(an) * dd, y: gc.y + Math.sin(an) * dd, a: between(16, 24), b, r: an + Math.PI / 2 });
+    const an = back + (R() < 0.5 ? -1 : 1) * between(1.9, 2.5), b = between(8, 13), dd = C.greenR + b * 1.3 + 4;
+    C.waters.push(pond(gc.x + Math.cos(an) * dd, gc.y + Math.sin(an) * dd, between(16, 24), b, an + Math.PI / 2));
   }
   // 風（向きと強さ）
   const ws = Math.round(between(1, 8) * 2) / 2, wa = R() * Math.PI * 2;
@@ -185,17 +218,23 @@ function target(C, b) {
   }
   return far || C.cup;
 }
-function inEll(e, x, y) {
-  const dx = x - e.x, dy = y - e.y, c = Math.cos(e.r), s = Math.sin(e.r);
-  const u = (dx * c + dy * s) / e.a, v = (-dx * s + dy * c) / e.b;
-  return u * u + v * v <= 1;
+// グリーンの傾き：ボールが転がっていく向きと勢い（m/s²）。返す入れ物は使い回す
+const SLOPE = { x: 0, y: 0 };
+function slopeAt(C, x, y) {
+  let ax = C.slope.tx, ay = C.slope.ty;
+  for (const b of C.slope.bumps) {
+    const dx = x - b.x, dy = y - b.y, k = b.h * Math.exp(-(dx * dx + dy * dy) / (2 * b.w * b.w)) / (b.w * b.w);
+    ax += dx * k; ay += dy * k; // こぶは外へ、くぼみは中へ
+  }
+  SLOPE.x = ax; SLOPE.y = ay;
+  return SLOPE;
 }
 function surfAt(C, x, y) {
   const q = near(C, x, y);
   if (q.off > OB_W) return 'oob';
-  for (const w of C.waters) if (inEll(w, x, y)) return 'water';
-  for (const b of C.bunkers) if (inEll(b, x, y)) return 'sand';
-  if (Math.hypot(x - C.green.x, y - C.green.y) <= C.greenR) return 'green';
+  for (const w of C.waters) if (depth(w, x, y) <= 1) return 'water';
+  for (const b of C.bunkers) if (depth(b, x, y) <= 1) return 'sand';
+  if (depth(C.green, x, y) <= 1) return 'green';
   if (Math.abs(x - C.tee.x) <= 4 && y >= -2 && y <= 8) return 'tee';
   return q.off <= C.fw(q.s) ? 'fairway' : 'rough';
 }
@@ -209,7 +248,8 @@ function segDist(px, py, ax, ay, bx, by) {
   const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
   return Math.hypot(ax + dx * t - px, ay + dy * t - py);
 }
-function simulate(C, from, shot, wind, rec) {
+// flat：グリーンの傾きを入れない（傾きを読めない AI の計算用）
+function simulate(C, from, shot, wind, rec, flat) {
   const cl = CLUBS[shot.club] || CLUBS.iron;
   const sp = cl.v * Math.max(0, Math.min(1, shot.pow)) * lieMul(surfAt(C, from.x, from.y), shot.club);
   const ca = Math.cos(shot.ang), sa = Math.sin(shot.ang);
@@ -234,9 +274,10 @@ function simulate(C, from, shot, wind, rec) {
       }
     } else {
       const v = Math.hypot(vx, vy);
-      const dec = SURF[surfAt(C, x, y)].mu * DT;
+      const on = surfAt(C, x, y), dec = SURF[on].mu * DT;
       if (v <= dec) break;
       vx *= (v - dec) / v; vy *= (v - dec) / v;
+      if (on === 'green' && !flat) { const g = slopeAt(C, x, y); vx += g.x * DT; vy += g.y * DT; }
       const px = x, py = y;
       x += vx * DT; y += vy * DT;
       const s = surfAt(C, x, y);
@@ -289,7 +330,7 @@ function aiShot(C, ball, level, wind, R = Math.random) {
   const dist = Math.hypot(C.cup.x - ball.x, C.cup.y - ball.y), T = target(C, ball), base = Math.atan2(T.y - ball.y, T.x - ball.x), left = remain(C, ball.x, ball.y);
   const surf = surfAt(C, ball.x, ball.y);
   const cost = (sh) => {
-    const r = simulate(C, ball, sh, w, false);
+    const r = simulate(C, ball, sh, w, false, !P.wind); // 風を読めないレベルは傾きも読めない
     if (r.st === 'holed') return -20;
     if (r.st === 'water' || r.st === 'oob') return left + 45;
     let c = remain(C, r.x, r.y);
@@ -301,7 +342,7 @@ function aiShot(C, ball, level, wind, R = Math.random) {
   };
   const bad = surf === 'sand' || surf === 'rough'; // バンカー・ラフからはパターだと進まない
   const clubs = surf === 'green' ? ['putter'] : dist < 16 ? (bad ? ['iron', 'putter'] : ['putter']) : dist < 40 ? ['putter', 'iron'] : dist < 150 ? ['iron', 'wood'] : ['wood', 'iron'];
-  const spread = clubs[0] === 'putter' ? 0.15 : 0.9; // 曲がったコースでは、カップの方向からずらして狙う
+  const spread = clubs[0] === 'putter' ? 0.3 : 0.9; // 曲がったコースでは、カップの方向からずらして狙う
   let best = null, bc = Infinity;
   const cand = [];
   for (let i = 0; i < P.n; i++) {
@@ -342,5 +383,5 @@ function makeMatch(seed, holes) {
   return list;
 }
 
-window.GolfCore = { rng, hashStr, SURF, CLUBS, CLUB_ORDER, lieMul, makeHole, near, remain, target, surfAt, inEll, simulate, preview, aiShot, AI_LEVELS, makeMatch };
+window.GolfCore = { rng, hashStr, SURF, CLUBS, CLUB_ORDER, lieMul, makeHole, near, remain, target, surfAt, depth, slopeAt, simulate, preview, aiShot, AI_LEVELS, makeMatch };
 })();
