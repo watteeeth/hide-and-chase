@@ -38,7 +38,8 @@ const D = {
   slopeNote: ['「低」の方へ曲がる・線がせまいほど急', 'Breaks toward Low; closer lines = steeper', '"낮음" 쪽으로 휨·선이 촘촘할수록 급함', '球向“低”的方向弯·线越密越陡'],
   toBall: ['ボールへ戻る', 'Back to ball', '공으로 돌아가기', '回到球'],
   pullTip: ['ねらうときはボールから引っぱる', 'To aim, pull from the ball', '조준은 공에서 당기기', '瞄准时从球开始拉'],
-  how8: ['ボールから離れた所をなぞると、画面が動いてコースの先を見られます。「ボールへ戻る」で元の場所へ（PC はマウスのホイールでも動きます）', 'Drag away from the ball to scroll around the course. Tap Back to ball to return (on PC the mouse wheel also scrolls)', '공에서 떨어진 곳을 끌면 화면이 움직여 코스 앞쪽을 볼 수 있습니다. "공으로 돌아가기"로 돌아옵니다(PC는 마우스 휠도 가능)', '在远离球的地方拖动可滚动画面查看球场，点“回到球”返回（电脑也可用鼠标滚轮）'],
+  how8: ['ボールから離れた所をなぞると、画面が動いてコースの先を見られます。右の＋と−（2本指で広げる・つまむでも）で拡大・縮小。「ボールへ戻る」で元の場所と大きさに戻ります（PC はマウスのホイールと + − キーでも）', 'Drag away from the ball to scroll around the course. Use + and − on the right (or pinch) to zoom. Tap Back to ball to return to the normal view (on PC: mouse wheel, + and − keys)', '공에서 떨어진 곳을 끌면 화면이 움직여 코스 앞쪽을 볼 수 있습니다. 오른쪽 +와 −(또는 두 손가락)로 확대·축소. "공으로 돌아가기"로 원래 화면으로 돌아옵니다(PC는 마우스 휠과 + − 키도 가능)', '在远离球的地方拖动可滚动画面查看球场。用右侧的＋和−（或双指）缩放。点“回到球”恢复原来的画面（电脑也可用鼠标滚轮和 + − 键）'],
+  zoomIn: ['拡大', 'Zoom in', '확대', '放大'], zoomOut: ['縮小', 'Zoom out', '축소', '缩小'],
   slopeBtn: ['傾きを見る', 'View slope', '경사 보기', '查看坡度'],
   slopeTitle: ['グリーンの傾き', 'Green slope', '그린 경사', '果岭坡度'],
   slopeHelp: ['線は高さ10cmごと。間がせまく、色が赤いほど急です。ボールは「高」から「低」の方へ流れます。勾配 3% は 1m で 3cm の坂です', 'Each line is 10 cm of height. Closer lines and redder colour mean steeper. The ball drifts from High to Low. A 3% grade drops 3 cm per metre', '선은 높이 10cm마다. 촘촘하고 붉을수록 급합니다. 공은 "높음"에서 "낮음" 쪽으로 흐릅니다. 3%는 1m에 3cm입니다', '每条线代表 10 厘米高度。线越密、颜色越红越陡。球会从“高”流向“低”。3% 即每米 3 厘米'],
@@ -142,6 +143,10 @@ const CSS = `
 #gfClubs button:disabled{opacity:.5}
 #gfHit{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));width:min(130px,max(66px,calc(100vw - 260px)));font:inherit;font-size:19px;font-weight:bold;line-height:24px;border:0;border-radius:10px;padding:9px 4px;background:#c74700;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);touch-action:manipulation}
 #gfHit[hidden]{display:none}
+#gfZoom{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(182px + env(safe-area-inset-bottom));display:flex;gap:6px}
+#gfZoom[hidden]{display:none}
+#gfZoom button{width:44px;height:44px;font:bold 22px/1 system-ui,sans-serif;border:0;border-radius:10px;padding:0;background:#13261a;color:#fff;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#gfZoom button:disabled{opacity:.4;cursor:default}
 #gfToBall{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(130px + env(safe-area-inset-bottom));font:inherit;font-size:15px;font-weight:bold;border:0;border-radius:10px;padding:10px 14px;background:#13261a;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #gfSlopeBtn{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(130px + env(safe-area-inset-bottom));font:inherit;font-size:15px;font-weight:bold;border:0;border-radius:10px;padding:10px 14px;background:#13261a;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #gfSlopeBtn[hidden]{display:none}
@@ -216,6 +221,7 @@ const HTML = `
 </div>
 <button id="gfSlopeBtn" data-g="slopeBtn" hidden></button>
 <button id="gfToBall" data-g="toBall" hidden></button>
+<div id="gfZoom" hidden><button id="gfZoomOut">−</button><button id="gfZoomIn">＋</button></div>
 <button id="gfHit" data-g="hit" hidden></button>
 <div id="gfAim"></div>
 <div id="gfToast"></div>
@@ -323,6 +329,8 @@ function build() {
   for (const t of ['touchstart', 'touchmove', 'touchend']) cv.addEventListener(t, (e) => { if (M && e.cancelable) e.preventDefault(); }, { passive: false });
   cv.addEventListener('wheel', (e) => { if (!canPan() || drag) return; e.preventDefault(); const u = e.deltaMode ? 30 : 1; panBy(-e.deltaX * u, -e.deltaY * u); }, { passive: false });
   $('gfToBall').onclick = () => { resetPan(); };
+  $('gfZoomIn').onclick = () => setZoom(zoom - 1);
+  $('gfZoomOut').onclick = () => setZoom(zoom + 1);
   addEventListener('pointermove', onMove);
   addEventListener('pointerup', onUp);
   addEventListener('pointercancel', onUp);
@@ -333,6 +341,7 @@ function build() {
 function applyLang() {
   if (!root) return;
   root.querySelectorAll('[data-g]').forEach(el => { el.innerHTML = tr(el.dataset.g); });
+  for (const [id, k] of [['gfZoomIn', 'zoomIn'], ['gfZoomOut', 'zoomOut']]) $(id).setAttribute('aria-label', tr(k));
   root.querySelectorAll('[data-gph]').forEach(el => { el.placeholder = tr(el.dataset.gph); });
   $('gfLang').value = lang();
   paintMenu(); paintMembers();
@@ -462,11 +471,13 @@ function fire(sh) {
   play(from, sh, r);
 }
 function play(from, sh, r) {
+  resetPan();
+  const base = camTarget(true);
   M.phase = 'fly';
   M.last = sh;
-  anim = { hits: r.hits.slice(0, 1), pts: r.pts, i: 0, from, r, speed: 1.25, acc: 0, rot: cam.rot, vh: Math.max(cam.vh, sh.club === 'putter' ? 30 : 90) };
+  anim = { hits: r.hits.slice(0, 1), pts: r.pts, i: 0, from, r, speed: 1.25, acc: 0, rot: cam.rot, vh: Math.max(base.vh, sh.club === 'putter' ? 30 : 90) };
   sfx.hit(sh.club);
-  drag = null; resetPan();
+  drag = null;
   paintHud();
 }
 function finishShot() {
@@ -644,22 +655,49 @@ let pan = { x: 0, y: 0 }, tipped = false;
 const PAN_GAIN = 1.3; // スクロールの感度（指の動きの何倍動くか）
 const GRAB = 80; // ボールからこの近さ（px）で押したら「ねらう」、それ以外は「スクロール」
 const canPan = () => !!(M && M.C && !anim && (M.phase === 'aim' || M.phase === 'wait'));
-function resetPan() { pan = { x: 0, y: 0 }; $('gfToBall').hidden = true; }
+// 拡大・縮小：zoom＝−1（1段階拡大）〜0（ふつう）〜3（3段階縮小）。数字は画面に見える長さの倍率
+const ZOOM = { '-1': 1 / 1.6, 0: 1, 1: 1.6, 2: 2.5, 3: 3.8 };
+let zoom = 0;
+const fingers = new Map(); let pinch = null; // 2本指：広げると拡大、つまむと縮小（1段階ずつ）
+function resetPan() { pan = { x: 0, y: 0 }; zoom = 0; paintView(); }
+function paintView() {
+  const on = canPan() && !slopeV;
+  $('gfZoom').hidden = !on;
+  $('gfZoomIn').disabled = zoom <= -1; $('gfZoomOut').disabled = zoom >= 3;
+  $('gfToBall').hidden = !on || (!zoom && Math.hypot(pan.x, pan.y) * Hh / cam.vh < 40);
+}
+function setZoom(z) {
+  z = clamp(z, -1, 3);
+  if (!canPan() || z === zoom) return;
+  const a = camTarget(true), moved = pan.x || pan.y; zoom = z;
+  const b = camTarget(true);
+  if (moved) pan = { x: pan.x + a.x - b.x, y: pan.y + a.y - b.y }; // 動かしたあとは、今見ている所を中心に
+  paintView();
+}
 function panBy(dX, dY) { // dX,dY：指が動いた量（px）
   const v = screenVecToWorld(dX * PAN_GAIN, dY * PAN_GAIN), k = Hh / cam.vh, t = camTarget(true), C = M.C;
-  // 画面の真ん中がコースの道から離れすぎないように（何もない森で迷わない）
-  const nearest = (x, y) => { let b = 0, d = 1e9; for (let i = 0; i <= C.n; i++) { const q = Math.hypot(C.X[i] - x, C.Y[i] - y); if (q < d) { d = q; b = i; } } return [b, d]; };
-  let x = t.x + pan.x - v.x / k, y = t.y + pan.y - v.y / k;
-  const [i, d] = nearest(x, y), lim = Math.max(40, nearest(t.x, t.y)[1]);
-  if (d > lim) { x = C.X[i] + (x - C.X[i]) * lim / d; y = C.Y[i] + (y - C.Y[i]) * lim / d; }
-  const nx = x - t.x, ny = y - t.y;
+  // 動かせる範囲は、コース全体を囲む四角（画面の縦横に合わせる。道の形に沿わせると途中で引っかかる）
+  const c = Math.cos(t.rot), n = Math.sin(t.rot), up = (x, y) => x * c + y * n, side = (x, y) => x * n - y * c;
+  let u0 = up(t.x, t.y), u1 = u0, s0 = side(t.x, t.y), s1 = s0;
+  for (let i = 0; i <= C.n; i++) { const u = up(C.X[i], C.Y[i]), q = side(C.X[i], C.Y[i]); u0 = Math.min(u0, u - 20); u1 = Math.max(u1, u + 20); s0 = Math.min(s0, q - 20); s1 = Math.max(s1, q + 20); }
+  const x = t.x + pan.x - v.x / k, y = t.y + pan.y - v.y / k, u = clamp(up(x, y), u0, u1), q = clamp(side(x, y), s0, s1);
+  const nx = u * c + q * n - t.x, ny = u * n - q * c - t.y;
   cam.x += nx - pan.x; cam.y += ny - pan.y; pan = { x: nx, y: ny };
-  $('gfToBall').hidden = Math.hypot(nx, ny) * k < 40;
+  paintView();
 }
+const fingerGap = () => { const [a, b] = [...fingers.values()]; return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); };
 function onDown(e) {
   sfx.unlock();
   if (!M) return;
   if (M.phase === 'fly' && anim) { anim.speed = anim.speed > 2 ? 1.25 : 4; return; }
+  if (e.isPrimary) { fingers.clear(); pinch = null; drag = null; } // 前の指が離れたのを受け取れなかったときのため
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size === 2 && canPan()) {
+    if (drag && drag.moved) { const a = M.aim[M.turn]; a.ang = drag.ang; a.pow = drag.pow; paintAim(); } // ねらいの途中なら元に戻す
+    drag = null; pinch = { d: fingerGap() };
+    return;
+  }
+  if (pinch) return;
   if (drag || !canPan()) return;
   const r = cv.getBoundingClientRect(), b = cur().ball, [bx, by] = w2s(b.x, b.y);
   if (M.phase !== 'aim' || !isMyInput() || Math.hypot(e.clientX - r.left - bx, e.clientY - r.top - by) > GRAB) {
@@ -670,6 +708,12 @@ function onDown(e) {
   drag = { x: e.clientX, y: e.clientY, id: e.pointerId, ang: a.ang, pow: a.pow };
 }
 function onMove(e) {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && M && fingers.size >= 2) {
+    const g = fingerGap(), q = g / pinch.d;
+    if (q > 1.35 || q < 1 / 1.35) { setZoom(zoom + (q > 1 ? -1 : 1)); pinch.d = g; }
+    return;
+  }
   if (!drag || !M || e.pointerId !== drag.id) return;
   if (drag.pan) {
     if (!canPan()) return;
@@ -698,6 +742,8 @@ function onMove(e) {
 const myShot = (a) => ({ club: M.club, ang: a.ang, pow: a.pow, cv: M.club === 'putter' ? 0 : M.curve });
 // 離してもまだ打たない。ねらいを残して、「打つ」で打つ（曲げやクラブを後から直せるように）
 function onUp(e) {
+  fingers.delete(e.pointerId);
+  if (!fingers.size) pinch = null;
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   if (d.pan) return;
@@ -714,7 +760,8 @@ function onKey(e) {
   const a = M.aim[M.turn];
   const step = e.shiftKey ? 0.2 : 1;
   const k = e.key;
-  if (k === '1') setClub('wood'); else if (k === '2') setClub('iron'); else if (k === '3') setClub('putter');
+  if (k === '+' || k === '=' || k === ';') setZoom(zoom - 1); else if (k === '-') setZoom(zoom + 1);
+  else if (k === '1') setClub('wood'); else if (k === '2') setClub('iron'); else if (k === '3') setClub('putter');
   else if (k === 'a' || k === 'A') { setCurve(M.curve - 0.1); paintCurve(); } else if (k === 'd' || k === 'D') { setCurve(M.curve + 0.1); paintCurve(); }
   else if (k === 'ArrowLeft') a.ang += step * Math.PI / 180;
   else if (k === 'ArrowRight') a.ang -= step * Math.PI / 180;
@@ -731,6 +778,7 @@ function onKey(e) {
 const COLORS = ['#ff5d8f', '#3a7bff', '#f08a00', '#8e44d6'];
 function paintHud() {
   if (!M || !M.C) return;
+  paintView();
   const h = M.holes[M.hi];
   const p = cur();
   $('gfHole').innerHTML = `<b>${esc(tr('hole'))} ${M.hi + 1}</b>/${M.holes.length}　${esc(tr('par'))} ${h.par}　<small>${esc(tr('toPin'))} ${Math.round(distToCup(p.ball))}m</small>`;
@@ -915,6 +963,10 @@ function renderCourse(C) {
   // OB の森（ラフの木は、近づいてもぼやけないように draw で毎回描く）
   const g = im.cv.getContext('2d'), PX = im.PX;
   const toPx = (x, y) => [(x - xa) * PX, (yb - y) * PX];
+  for (const t of woods().list) for (let x = t.x + Math.floor((xa - 9) / WOOD) * WOOD; x < xb + 9; x += WOOD) for (let y = t.y + Math.floor((ya - 9) / WOOD) * WOOD; y < yb + 9; y += WOOD) {
+    if (x < xa - 9 || y < ya - 9 || GC.near(C, clamp(x, C.box.xa, C.box.xb), clamp(y, C.box.ya, C.box.yb)).off < C.obW + 22) continue;
+    const [px, py] = toPx(x, y); drawTree(g, t, px, py, PX);
+  }
   for (const t of C.trees) if (!t.in) { const [px, py] = toPx(t.x, t.y); drawTree(g, t, px, py, PX); }
   // ティーマーク
   g.fillStyle = '#fff';
@@ -925,6 +977,23 @@ function renderCourse(C) {
   im.todo = [...C.waters, ...C.bunkers].map(e => ({ x: e.x, y: e.y, make: () => { const o = e.reach + 3; return paintArea(C, e.x - o, e.y - o, e.x + o, e.y + o, 6, true); } }));
   im.todo.push({ x: C.green.x, y: C.green.y, make: () => paintArea(C, C.green.x - q, C.green.y - q, C.green.x + q, C.green.y + q, 10), last: true });
   return im;
+}
+// コースの絵の外側に敷く森（160 m 四方の繰り返し）。絵の中の、道から遠い所にも同じ木を描いてつなげる
+const WOOD = 160; let woodT = null;
+function farTrees() { const R = GC.rng(53); return Array.from({ length: 260 }, () => ({ x: R() * WOOD, y: R() * WOOD, r: 2.5 + R() * 3, v: Math.floor(R() * 4) })); }
+function woods() {
+  if (woodT) return woodT;
+  const PX = 3, N = WOOD * PX, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, q = SURF_RGB.oob, list = farTrees();
+  for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o += 4) {
+    const m = 0.88 + mottle((i + 0.5) / PX / 5, (WOOD - (j + 0.5) / PX) / 5) * 0.16 + (((i * 73856093) ^ (j * 19349663)) >>> 0) % 1000 / 1000 * 0.06;
+    d[o] = q[0] * m; d[o + 1] = q[1] * m; d[o + 2] = q[2] * m; d[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  for (const t of list) for (const a of [-WOOD, 0, WOOD]) for (const b of [-WOOD, 0, WOOD]) {
+    const x = t.x + a, y = t.y + b; if (x > -9 && x < WOOD + 9 && y > -9 && y < WOOD + 9) drawTree(g, t, x * PX, (WOOD - y) * PX, PX);
+  }
+  return (woodT = { c, PX, list });
 }
 // 上から見た木の絵を4種類、最初に1回だけ作って使い回す（影は別の1枚）
 let treeImg = null;
@@ -1050,7 +1119,7 @@ function camTarget(base) { // base：スクロールの分を入れない
   const rot = d > 0.5 ? Math.atan2(dy, dx) : cam.rot;
   const ux = Math.cos(rot), uy = Math.sin(rot);
   // 3人以上はスコア欄が縦に長いので、カップが隠れないように少し引いて見る
-  const vh = clamp(d * (M.players.length > 2 ? 1.75 : 1.5) + 22, 32, 270);
+  const vh = clamp(d * (M.players.length > 2 ? 1.75 : 1.5) + 22, 32, 270) * ZOOM[zoom];
   const off = Math.min(d / 2, vh * 0.28);
   const q = base ? { x: 0, y: 0 } : pan;
   return { x: b.x + ux * off + q.x, y: b.y + uy * off + q.y, vh, rot };
@@ -1117,6 +1186,11 @@ function drawCourse(C, im) {
   ctx.save();
   ctx.translate(W / 2, Hh / 2); ctx.scale(k, -k); ctx.rotate(cam.th); ctx.translate(-cam.x, -cam.y);
   ctx.imageSmoothingEnabled = true;
+  const rr = Math.hypot(W, Hh) / 2 / k;
+  if (cam.x - rr < im.xa || cam.x + rr > im.xa + im.cv.width / im.PX || cam.y + rr > im.yb || cam.y - rr < im.yb - im.cv.height / im.PX) {
+    const w = woods(); w.pat = w.pat || ctx.createPattern(w.c, 'repeat');
+    ctx.save(); ctx.scale(1 / w.PX, -1 / w.PX); ctx.fillStyle = w.pat; ctx.fillRect((cam.x - rr) * w.PX, (-cam.y - rr) * w.PX, 2 * rr * w.PX, 2 * rr * w.PX); ctx.restore();
+  }
   for (const m of k > im.PX * 1.2 ? [im, ...im.near, ...(im.green ? [im.green] : [])] : [im]) {
     // 画面に入らない細かい絵は飛ばす
     if (m !== im) { const hw = m.cv.width / m.PX / 2, hh = m.cv.height / m.PX / 2; if (Math.hypot(m.xa + hw - cam.x, m.yb - hh - cam.y) > Math.hypot(hw, hh) + Math.hypot(W, Hh) / 2 / k) continue; }
